@@ -64,6 +64,12 @@ const PRICE_CHANNELS = [
   { key: "pv_price", label: "Preis für Erzeugung", color: "rgba(255, 140, 0, 0.9)", hiddenByDefault: true },
   { key: "bat_price", label: "Preis für Speicherentladung", color: "rgba(0, 90, 200, 0.9)", hiddenByDefault: true },
   { key: "feed_in_price", label: "Einspeisevergütung", color: "rgba(120, 60, 180, 0.9)", hiddenByDefault: true },
+  {
+    key: "cp_price",
+    label: "Preis für Rückspeisung aus Ladepunkten",
+    color: "rgba(32, 160, 120, 0.9)",
+    hiddenByDefault: true,
+  },
 ];
 
 const CHANNEL_TOPICS = PRICE_CHANNELS.flatMap(({ key }) =>

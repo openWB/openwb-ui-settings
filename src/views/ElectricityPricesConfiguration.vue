@@ -162,7 +162,7 @@
         </template>
       </openwb-base-card>
 
-      <openwb-base-card title="Erzeugung, Speicherentladung und Einspeisevergütung">
+      <openwb-base-card title="Erzeugung, Speicherentladung, Rückspeisung und Einspeisevergütung">
         <div>
           <div v-if="$store.state.mqtt['openWB/general/extern'] === true">
             <openwb-base-alert subtype="info">
@@ -172,9 +172,10 @@
           </div>
           <div v-else>
             <openwb-base-alert subtype="info">
-              Mit dem Preis für Erzeugung und dem Preis für Speicherentladung wird der Strom aus PV-Anlage und Speicher
-              bewertet, wenn die Ladekosten nach dem Strommix berechnet werden. Die Preise können mit einem Hilfsrechner
-              ermittelt werden.
+              Mit dem Preis für Erzeugung, dem Preis für Speicherentladung und dem Preis für Rückspeisung aus
+              Ladepunkten wird der Strom aus PV-Anlage, Speicher und entladenden Fahrzeugen bewertet, wenn die
+              Ladekosten nach dem Strommix berechnet werden. Die Preise für Erzeugung und Speicherentladung können mit
+              einem Hilfsrechner ermittelt werden.
             </openwb-base-alert>
             <openwb-base-number-input
               title="Preis für Erzeugung"
@@ -225,6 +226,22 @@
               type="bat"
               @apply="applyCalculatedPrice('bat_price', $event)"
             />
+            <hr />
+            <openwb-base-number-input
+              title="Preis für Rückspeisung aus Ladepunkten"
+              :step="0.001"
+              :precision="3"
+              unit="ct/kWh"
+              :min="0"
+              required
+              :model-value="sourcePrice('cp_price')"
+              @update:model-value="setSourcePrice('cp_price', $event)"
+            >
+              <template #help>
+                Preis für Strom, den ein bidirektionales Fahrzeug an einem Ladepunkt zurückspeist und der in einem
+                anderen Ladevorgang wieder geladen wird. Standard: 0 ct/kWh.
+              </template>
+            </openwb-base-number-input>
             <hr />
             <openwb-base-number-input
               title="Einspeisevergütung"
@@ -331,7 +348,7 @@ const PRICE_TYPE_OPTIONS = [
   { value: "time_dependent", text: "Zeitabhängiger Tarif (HT/NT)" },
   { value: "dynamic", text: "Dynamischer Tarif (Börsenpreis)" },
 ];
-const PRICE_SOURCES = ["flexible_tariff", "grid_fee", "pv_price", "bat_price", "feed_in_price"];
+const PRICE_SOURCES = ["flexible_tariff", "grid_fee", "pv_price", "bat_price", "feed_in_price", "cp_price"];
 
 export default {
   name: "OpenwbElectricityPricesConfigView",
@@ -452,9 +469,20 @@ export default {
           color: "#d63384",
           until,
         },
+        {
+          label: "Preis für Rückspeisung aus Ladepunkten",
+          prices: mqtt["openWB/optional/ep/cp_price/get/prices"],
+          color: "#20c997",
+          until,
+        },
       );
       // in der Legende anwählbar, aber zunächst ausgeblendet
-      const hiddenByDefault = ["Preis für Erzeugung", "Preis für Speicherentladung", "Einspeisevergütung"];
+      const hiddenByDefault = [
+        "Preis für Erzeugung",
+        "Preis für Speicherentladung",
+        "Einspeisevergütung",
+        "Preis für Rückspeisung aus Ladepunkten",
+      ];
       return series
         .map((entry) => ({
           label: entry.label,
