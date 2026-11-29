@@ -3,6 +3,21 @@
     <openwb-base-alert subtype="info">
       Konfiguriert feste Tarifzeiten, z.b. HT, NT und Standardpreis.
     </openwb-base-alert>
+    <openwb-base-button-group-input
+      title="Netzentgelt im Strompreis enthalten"
+      :buttons="[
+        { buttonValue: true, text: 'Ja' },
+        { buttonValue: false, text: 'Nein' },
+      ]"
+      :model-value="value.configuration.included_in_tariff ?? true"
+      @update:model-value="updateConfiguration($event, 'configuration.included_in_tariff')"
+    >
+      <template #help>
+        Ja: Der Strompreis enthält bereits ein Netzentgelt in Höhe des Standardpreises. Aufgeschlagen wird nur die
+        Abweichung davon (z.B. HT/NT).<br />
+        Nein: Die Netzentgelte werden vollständig zum Strompreis addiert.
+      </template>
+    </openwb-base-button-group-input>
     <openwb-base-number-input
       title="Standardpreis"
       :step="0.001"
