@@ -37,6 +37,10 @@
     >
       <template #help> Die Fahrgestellnummer des Fahrzeugs. </template>
     </openwb-base-text-input>
+    <openwb-vehicle-calculate-soc-input
+      :model-value="vehicle.configuration.calculate_soc"
+      @update:model-value="updateConfiguration($event, 'configuration.calculate_soc')"
+    />
 
     <openwb-base-alert
       v-if="vehicle.configuration.key_expires_at"
@@ -55,12 +59,14 @@
 
 <script>
 import VehicleConfigMixin from "../VehicleConfigMixin.vue";
+import OpenwbVehicleCalculateSocInput from "../OpenwbVehicleCalculateSocInput.vue";
 
 // Ab wie vielen Tagen vor Ablauf die Warnfarbe greift (deckt sich mit KEY_EXPIRY_WARN_DAYS in api.py)
 const KEY_EXPIRY_WARN_DAYS = 14;
 
 export default {
   name: "VehicleSocMyskoda",
+  components: { OpenwbVehicleCalculateSocInput },
   mixins: [VehicleConfigMixin],
   computed: {
     keyExpiryDate() {
