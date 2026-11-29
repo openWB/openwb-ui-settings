@@ -470,7 +470,7 @@ export default {
           until,
         },
         {
-          label: "Preis für Rückspeisung aus Ladepunkten",
+          label: "Rückspeisung aus Ladepunkten",
           prices: mqtt["openWB/optional/ep/cp_price/get/prices"],
           color: "#20c997",
           until,
@@ -481,7 +481,7 @@ export default {
         "Preis für Erzeugung",
         "Preis für Speicherentladung",
         "Einspeisevergütung",
-        "Preis für Rückspeisung aus Ladepunkten",
+        "Rückspeisung aus Ladepunkten",
       ];
       return series
         .map((entry) => ({
