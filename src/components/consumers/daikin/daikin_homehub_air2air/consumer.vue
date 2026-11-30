@@ -29,6 +29,22 @@
       :model-value="consumer.configuration.modbus_id"
       @update:model-value="updateConfiguration($event, 'configuration.modbus_id')"
     />
+    <openwb-base-number-input
+      title="SG-Zustand, wenn ausgeschaltet"
+      required
+      :min="0"
+      :max="1"
+      :model-value="consumer.configuration.switch_off_state"
+      @update:model-value="updateConfiguration($event, 'configuration.switch_off_state')"
+    />
+    <openwb-base-number-input
+      title="SG-Zustand, wenn eingeschaltet"
+      required
+      :min="0"
+      :max="3"
+      :model-value="consumer.configuration.switch_on_state"
+      @update:model-value="updateConfiguration($event, 'configuration.switch_on_state')"
+    />
   </div>
 </template>
 
