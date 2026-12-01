@@ -16,9 +16,9 @@
         deshalb nicht durchgehend als vollständige, verlässliche Messung zu verstehen.
       </p>
       <p v-else-if="hasRecordedFaults">
-        Für den gewählten Tag sind Fehlerzustände in den Komponentenwerten aufgezeichnet. Die Energieaufteilung ist
-        deshalb nur eingeschränkt beurteilbar. Eine bestimmte Ersatzberechnung ist durch diese Statuswerte allein nicht
-        nachgewiesen.
+        Für den gewählten Tag sind Warnungen oder Fehlerzustände in den Komponentenwerten aufgezeichnet. Die
+        Energieaufteilung ist deshalb nur eingeschränkt beurteilbar. Eine bestimmte Ersatzberechnung ist durch diese
+        Statuswerte allein nicht nachgewiesen.
       </p>
       <p v-else-if="hasRecordingGaps">
         Für den gewählten Tag wurden Lücken in der Aufzeichnung erkannt. Dadurch kann die zeitliche Zuordnung der
@@ -56,9 +56,10 @@
         <div class="pt-3">
           <template v-if="range === 'day' && quality.components.length">
             <p class="small text-muted">
-              Angezeigt werden die ersten und letzten aufgezeichneten Fehlerzeitpunkte eines zusammenhängenden
-              Abschnitts am ausgewählten Tag. Die tatsächliche Störung kann früher begonnen oder später geendet haben.
-              Ein Fehlerzustand belegt nicht, ob Werte fehlten, ungültig waren oder die Geräteabfrage scheiterte.
+              Angezeigt werden die ersten und letzten aufgezeichneten Warnungs- oder Fehlerzeitpunkte eines
+              zusammenhängenden Abschnitts am ausgewählten Tag. Die tatsächliche Störung kann früher begonnen oder
+              später geendet haben. Ein Fehlerzustand belegt nicht, ob Werte fehlten, ungültig waren oder die
+              Geräteabfrage scheiterte.
             </p>
             <section
               v-for="component in quality.components"
@@ -70,8 +71,8 @@
                 <template v-if="component.key !== 'all'"> · {{ component.name }} ({{ component.key }})</template>
               </h3>
               <p v-if="component.key === 'all' && component.group !== 'hc'">
-                Der Fehler ist nur als Summenstatus dieser Gruppe aufgezeichnet. Welches einzelne Gerät betroffen war,
-                lässt sich daraus nicht sicher bestimmen.
+                Die Warnung oder der Fehler ist nur als Summenstatus dieser Gruppe aufgezeichnet. Welches einzelne Gerät
+                betroffen war, lässt sich daraus nicht sicher bestimmen.
               </p>
               <ul class="issue-periods">
                 <li
@@ -83,9 +84,11 @@
                   >
                   ·
                   {{
-                    component.group === "hc"
-                      ? "Berechneter Hausverbrauch im Fehlerzustand"
-                      : "Fehlerzustand aufgezeichnet"
+                    component.level === 1
+                      ? "Warnung aufgezeichnet"
+                      : component.group === "hc"
+                        ? "Berechneter Hausverbrauch im Fehlerzustand"
+                        : "Fehlerzustand aufgezeichnet"
                   }}
                 </li>
               </ul>

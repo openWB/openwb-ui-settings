@@ -52,7 +52,7 @@ export function analyseLogQuality(log, accessible = () => true) {
     }
     energyGroups.forEach((group) => {
       const modules = entry?.[group] || {};
-      const faulty = Object.keys(modules).filter((key) => modules[key]?.fault_state === 2);
+      const faulty = Object.keys(modules).filter((key) => [1, 2].includes(modules[key]?.fault_state));
       Object.keys(modules).forEach((key) => {
         if (!accessible(group, key)) {
           messagesVisible = false;
@@ -63,12 +63,14 @@ export function analyseLogQuality(log, accessible = () => true) {
         if ((key === "all" && faulty.some((name) => name !== "all")) || !accessible(group, key)) {
           return;
         }
-        const id = `${group}.${key}`;
+        const level = modules[key].fault_state;
+        const id = `${group}.${key}.${level}`;
         if (!components.has(id)) {
           components.set(id, {
             id,
             group,
             key,
+            level,
             name: log?.names?.[key] || key,
             ranges: [],
           });

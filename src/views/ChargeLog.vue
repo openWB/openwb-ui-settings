@@ -182,10 +182,16 @@
             </template>
             <template #data_used_fallback="data">
               <div
-                v-if="data.value.data_used_fallback === true"
+                v-if="data.value.data_used_fallback === true || data.value.data_has_warnings === true"
                 class="fallback-notice"
               >
-                Energieaufteilung mit Ersatzwerten berechnet, da Komponentenwerte fehlten oder fehlerhaft waren.
+                <div v-if="data.value.data_used_fallback === true">
+                  Energieaufteilung mit Ersatzwerten berechnet, da Komponentenwerte fehlten oder fehlerhaft waren.
+                </div>
+                <div v-if="data.value.data_has_warnings === true">
+                  Während der Ladung wurden Warnungen aufgezeichnet. Die Energieaufteilung kann eingeschränkt sein.
+                  Einzelheiten stehen in der Tagesauswertung.
+                </div>
               </div>
               <span v-else>–</span>
             </template>
@@ -600,7 +606,9 @@ export default {
     },
     chargeLogHasFallback() {
       // Check the complete returned/filtered list, not just the current table page.
-      return this.chargeLogDataset.some((entry) => entry.data_used_fallback === true);
+      return this.chargeLogDataset.some(
+        (entry) => entry.data_used_fallback === true || entry.data_has_warnings === true,
+      );
     },
     chargeLogDataset: {
       get() {
@@ -647,6 +655,7 @@ export default {
               data_range_charged: entry["data"]["range_charged"],
               data_costs: entry["data"]["costs"],
               data_used_fallback: entry["data"]["used_fallback"],
+              data_has_warnings: entry["data"]["has_warnings"],
               data_imported_since_plugged: entry["data"]["imported_since_plugged"],
               data_imported_since_mode_switch: entry["data"]["imported_since_mode_switch"],
               data_exported_since_plugged: entry["data"]["exported_since_plugged"],
