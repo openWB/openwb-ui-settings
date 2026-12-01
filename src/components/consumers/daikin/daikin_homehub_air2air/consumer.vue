@@ -29,6 +29,16 @@
       :model-value="consumer.configuration.modbus_id"
       @update:model-value="updateConfiguration($event, 'configuration.modbus_id')"
     />
+    <openwb-base-alert subtype="info">
+      Im Folgenden werden die Smart-Grid-Zustände festgelegt, die bei Aus- bzw. Einschalten
+      an den HomeHub gesendet werden. Es können nur Kombinationen ausgewählt werden,
+      bei denen im eingeschalteten Zustand mehr Leistung als im ausgeschalteten Zustand
+      verbraucht wird.
+      <br>
+      Beispiel A: 1 und 0. Anlage läuft nur bei PV-Überschuss.
+      <br>
+      Beispiel B: 0 und 2. Anlage läuft durchgehend und erhöht die Leistungsaufnahme bei PV-Überschuss.
+    </openwb-base-alert>
     <openwb-base-select-input
       title="SG-Zustand, wenn ausgeschaltet"
       not-selected="Bitte auswählen"
@@ -38,7 +48,7 @@
         { value: 1, text: '1 - Zwangsabschaltung' },
       ]"
       :model-value="consumer.configuration.switch_off_state"
-      @update:model-value="updateConfiguration($event, 'configuration.switch_off_state')"
+      @update:model-value="setSwitchOffState($event)"
     />
     <openwb-base-select-input
       title="SG-Zustand, wenn eingeschaltet"
@@ -46,11 +56,11 @@
       required
       :options="[
         { value: 0, text: '0 - Freier Betrieb' },
-        { value: 2, text: '2 - Empfehlung ein (Boost 1 Kelvin)' },
-        { value: 3, text: '3 - Erzwungen ein (Boost 2 Kelvin)' },
+        { value: 2, text: '2 - Empfehlung ein (Boost um 1 Kelvin)' },
+        { value: 3, text: '3 - Erzwungen ein (Boost um 2 Kelvin)' },
       ]"
       :model-value="consumer.configuration.switch_on_state"
-      @update:model-value="updateConfiguration($event, 'configuration.switch_on_state')"
+      @update:model-value="setSwitchOnState($event)"
     />
   </div>
 </template>
@@ -61,5 +71,20 @@ import ConsumerConfigMixin from "../../ConsumerConfigMixin.vue";
 export default {
   name: "ConsumerDaikinHomehubAir2air",
   mixins: [ConsumerConfigMixin],
+  methods: {
+    // Verriegelung: "Freier Betrieb" (0) für Ein und Aus gleichzeitig hätte keine Wirkung.
+    setSwitchOffState(value) {
+      this.updateConfiguration(value, "configuration.switch_off_state");
+      if (value === 0 && this.consumer.configuration.switch_on_state === 0) {
+        this.updateConfiguration(2, "configuration.switch_on_state");
+      }
+    },
+    setSwitchOnState(value) {
+      this.updateConfiguration(value, "configuration.switch_on_state");
+      if (value === 0 && this.consumer.configuration.switch_off_state === 0) {
+        this.updateConfiguration(1, "configuration.switch_off_state");
+      }
+    },
+  },
 };
 </script>
