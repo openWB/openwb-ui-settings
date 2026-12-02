@@ -15,7 +15,8 @@
       <template #help>
         Ja: Der Strompreis enthält bereits ein Netzentgelt in Höhe des Standardpreises. Aufgeschlagen wird nur die
         Abweichung davon (z.B. HT/NT).<br />
-        Nein: Die Netzentgelte werden vollständig zum Strompreis addiert.
+        Nein: Die Netzentgelte werden vollständig zum Strompreis addiert.<br />
+        Wirkt erst mit einem Stromtarif. Ohne Stromtarif werden die Netzentgelte allein als Strompreis verwendet.
       </template>
     </openwb-base-button-group-input>
     <openwb-base-number-input
