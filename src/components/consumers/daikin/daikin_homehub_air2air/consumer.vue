@@ -30,10 +30,11 @@
       @update:model-value="updateConfiguration($event, 'configuration.modbus_id')"
     />
     <openwb-base-alert subtype="info">
-      <p>Im Folgenden werden die Smart-Grid-Zustände festgelegt, die bei Aus- bzw. Einschalten
-      an den HomeHub gesendet werden. Es können nur Kombinationen ausgewählt werden,
-      bei denen im eingeschalteten Zustand mehr Leistung als im ausgeschalteten Zustand
-      verbraucht wird.</p>
+      <p>
+        Im Folgenden werden die Smart-Grid-Zustände festgelegt, die bei Aus- bzw. Einschalten an den HomeHub gesendet
+        werden. Es können nur Kombinationen ausgewählt werden, bei denen im eingeschalteten Zustand mehr Leistung als im
+        ausgeschalteten Zustand verbraucht wird.
+      </p>
       <p>Beispiel A: 1 und 0. Anlage läuft nur bei PV-Überschuss.</p>
       <p>Beispiel B: 0 und 2. Anlage läuft durchgehend und erhöht die Leistungsaufnahme bei PV-Überschuss.</p>
     </openwb-base-alert>
