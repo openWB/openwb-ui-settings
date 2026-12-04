@@ -1,6 +1,6 @@
 <template>
   <header>
-    <nav-bar />
+    <nav-bar @send-command="sendCommand" />
   </header>
   <div
     role="main"

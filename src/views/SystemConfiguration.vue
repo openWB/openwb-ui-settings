@@ -270,37 +270,14 @@
           :collapsible="true"
           :collapsed="true"
         >
-          <openwb-base-alert subtype="danger">
-            Wenn die Ladestation ausgeschaltet wird, muss sie komplett spannungsfrei geschaltet werden. Erst beim
-            erneuten Zuschalten der Spannung fährt das System wieder hoch.
-          </openwb-base-alert>
-          <openwb-base-alert subtype="info">
-            Ein Neustart löscht wichtige Protokolle, die bei der Fehlersuche helfen können. <br />Tipp: Erstelle
-            stattdessen zuerst einen <router-link to="/System/Support"> Systembericht </router-link> – das hilft oft
-            mehr und bewahrt alle relevanten Logs.
-          </openwb-base-alert>
-          <template #footer>
-            <div class="row justify-content-center">
-              <div class="col-md-4 d-flex py-1 justify-content-center">
-                <openwb-base-click-button
-                  class="btn-warning"
-                  @button-clicked="systemReboot()"
-                >
-                  Neustart
-                  <font-awesome-icon :icon="['fas', 'undo']" />
-                </openwb-base-click-button>
-              </div>
-              <div class="col-md-4 d-flex py-1 justify-content-center">
-                <openwb-base-click-button
-                  class="btn-danger"
-                  @button-clicked="systemShutdown()"
-                >
-                  Ausschalten
-                  <font-awesome-icon :icon="['fas', 'power-off']" />
-                </openwb-base-click-button>
-              </div>
+          <div class="row justify-content-center">
+            <div class="col-md-4 d-flex py-1 justify-content-center">
+              <openwb-system-reboot @send-command="$emit('sendCommand', $event)" />
             </div>
-          </template>
+            <div class="col-md-4 d-flex py-1 justify-content-center">
+              <openwb-system-shutdown @send-command="$emit('sendCommand', $event)" />
+            </div>
+          </div>
         </openwb-base-card>
       </form>
       <form
@@ -430,8 +407,6 @@
 import { library } from "@fortawesome/fontawesome-svg-core";
 import {
   faArrowAltCircleUp as fasArrowAltCircleUp,
-  faUndo as fasUndo,
-  faPowerOff as fasPowerOff,
   faDownload as fasDownload,
   faSkullCrossbones as fasSkullCrossbones,
   faCodeBranch as fasCodeBranch,
@@ -443,8 +418,6 @@ import {
 import { faPython as fabPython, faGithub as fabGithub } from "@fortawesome/free-brands-svg-icons";
 library.add(
   fasArrowAltCircleUp,
-  fasUndo,
-  fasPowerOff,
   fasDownload,
   fasHashtag,
   fasDesktop,
@@ -458,11 +431,15 @@ library.add(
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 
 import ComponentState from "../components/mixins/ComponentState.vue";
+import OpenwbSystemReboot from "../components/OpenwbSystemReboot.vue";
+import OpenwbSystemShutdown from "../components/OpenwbSystemShutdown.vue";
 
 export default {
   name: "OpenwbSystemView",
   components: {
     FontAwesomeIcon,
+    OpenwbSystemReboot,
+    OpenwbSystemShutdown,
   },
   mixins: [ComponentState],
   props: {
@@ -722,12 +699,6 @@ export default {
     updateConfiguration(key, event) {
       console.debug("updateConfiguration", key, event);
       this.updateState(key, event.value, event.object);
-    },
-    systemReboot() {
-      this.sendSystemCommand("systemReboot");
-    },
-    systemShutdown() {
-      this.sendSystemCommand("systemShutdown");
     },
     systemUpdate() {
       this.sendSystemCommand("systemUpdate", {});
