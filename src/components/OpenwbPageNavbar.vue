@@ -358,9 +358,49 @@
             <font-awesome-icon :icon="['fas', 'external-link-alt']" />
           </a>
         </li>
+        <li
+          v-if="accessAllowed('SystemConfiguration')"
+          class="nav-item nav-separator-before d-flex d-xl-none align-items-center"
+        >
+          <openwb-system-reboot
+            compact
+            @send-command="$emit('sendCommand', $event)"
+          />
+          <span class="ml-2">
+            <openwb-system-shutdown
+              compact
+              @send-command="$emit('sendCommand', $event)"
+            />
+          </span>
+        </li>
       </ul>
     </div>
     <div class="ml-auto d-flex flex-row align-items-center">
+      <div
+        v-if="accessAllowed('SystemConfiguration')"
+        class="dropdown d-none d-xl-block mr-2"
+      >
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm dropdown-toggle"
+          data-toggle="dropdown"
+          aria-label="Betrieb"
+          title="Betrieb"
+          aria-expanded="false"
+        >
+          <font-awesome-icon :icon="['fas', 'power-off']" />
+        </button>
+        <div class="dropdown-menu dropdown-menu-right">
+          <openwb-system-reboot
+            menu-item
+            @send-command="$emit('sendCommand', $event)"
+          />
+          <openwb-system-shutdown
+            menu-item
+            @send-command="$emit('sendCommand', $event)"
+          />
+        </div>
+      </div>
       <div id="info-target" />
       <div id="user-target" />
       <div id="message-target" />
@@ -370,18 +410,23 @@
 
 <script>
 import { library } from "@fortawesome/fontawesome-svg-core";
-import { faExternalLinkAlt as fasExternalLinkAlt } from "@fortawesome/free-solid-svg-icons";
+import { faExternalLinkAlt as fasExternalLinkAlt, faPowerOff as fasPowerOff } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import ComponentState from "./mixins/ComponentState.vue";
+import OpenwbSystemReboot from "./OpenwbSystemReboot.vue";
+import OpenwbSystemShutdown from "./OpenwbSystemShutdown.vue";
 
-library.add(fasExternalLinkAlt);
+library.add(fasExternalLinkAlt, fasPowerOff);
 
 export default {
   name: "OpenwbNavBar",
   components: {
     FontAwesomeIcon,
+    OpenwbSystemReboot,
+    OpenwbSystemShutdown,
   },
   mixins: [ComponentState],
+  emits: ["sendCommand"],
   data() {
     return {
       mqttTopics: [
