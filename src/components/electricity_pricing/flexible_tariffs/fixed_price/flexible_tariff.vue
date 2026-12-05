@@ -1,8 +1,9 @@
 <template>
   <div class="flexible-tariff-fixed-price">
     <openwb-base-alert subtype="info">
-      Ein fester Preis wird für die Berechnung der Ladekosten verwendet. Preisbasiertes Laden ist damit nicht möglich,
-      dafür wird ein dynamischer Anbieter oder der zeitabhängige Tarif (HT/NT) benötigt.
+      Ein fester Preis wird für die Berechnung der Ladekosten verwendet. Preisbasiertes Laden ist damit nur mit
+      zeitabhängigen Netzentgelten möglich, sonst wird ein dynamischer Anbieter oder der zeitabhängige Tarif (HT/NT)
+      benötigt.
     </openwb-base-alert>
     <openwb-base-number-input
       title="Preis"

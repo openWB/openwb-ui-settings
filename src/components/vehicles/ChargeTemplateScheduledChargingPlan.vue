@@ -274,8 +274,8 @@
       v-if="plan.et_active == true && !$store.state.mqtt['openWB/optional/ep/controllable']"
       subtype="danger"
     >
-      Bitte unter Konfiguration - Energiekosten einen dynamischen Strompreis-Anbieter oder einen zeitabhängigen Tarif
-      (HT/NT) konfigurieren.
+      Bitte unter Konfiguration - Energiekosten einen dynamischen Strompreis-Anbieter, einen zeitabhängigen Tarif
+      (HT/NT) oder zeitabhängige Netzentgelte konfigurieren.
     </openwb-base-alert>
     <div v-if="plan.limit.selected == 'soc'">
       <hr />

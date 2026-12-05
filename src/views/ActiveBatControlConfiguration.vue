@@ -512,8 +512,9 @@
                 v-if="!$store.state.mqtt['openWB/optional/ep/controllable']"
                 subtype="warning"
               >
-                Bitte unter Konfiguration - Energiekosten einen dynamischen Strompreis-Anbieter oder einen
-                zeitabhängigen Tarif (HT/NT) konfigurieren. Ohne diese schaltet der Speicher auf Eigenregelung.
+                Bitte unter Konfiguration - Energiekosten einen dynamischen Strompreis-Anbieter, einen zeitabhängigen
+                Tarif (HT/NT) oder zeitabhängige Netzentgelte konfigurieren. Ohne diese schaltet der Speicher auf
+                Eigenregelung.
               </openwb-base-alert>
               <openwb-base-button-group-input
                 title="Preisgrenze für Netzbezug statt Speicherentladung"

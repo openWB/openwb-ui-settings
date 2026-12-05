@@ -70,14 +70,20 @@
               preisbasierte Laden verwendet. Es gibt drei Arten:
             </p>
             <ul>
-              <li><strong>Fester Preis:</strong> ein gleichbleibender Preis, nur für die Ladekosten.</li>
+              <li>
+                <strong>Fester Preis:</strong> ein gleichbleibender Preis. Preisbasiertes Laden ist damit nur mit
+                zeitabhängigen Netzentgelten möglich.
+              </li>
               <li>
                 <strong>Zeitabhängiger Tarif (HT/NT):</strong> Preise für bestimmte Zeiten, z. B. Hoch- und Niedertarif
                 oder §14a EnWG Modul 3.
               </li>
               <li><strong>Dynamischer Tarif:</strong> Börsenpreise eines Anbieters.</li>
             </ul>
-            <p>Preisbasiertes Laden ist mit zeitabhängigen und dynamischen Tarifen möglich:</p>
+            <p>
+              Preisbasiertes Laden ist mit zeitabhängigen und dynamischen Tarifen sowie mit zeitabhängigen Netzentgelten
+              möglich:
+            </p>
             <ul class="mb-0">
               <li>
                 <strong>Eco und Zeitladen:</strong> Ist "Preisbasiertes Laden" gewählt, wird nur geladen, wenn der
