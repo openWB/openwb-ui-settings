@@ -17,7 +17,7 @@
     >
       <template #header>Tarifinformationen</template>
       <div
-        v-for="channel in channels"
+        v-for="channel in providerChannels"
         :key="channel.key"
         class="row"
       >
@@ -35,6 +35,7 @@
       <openwb-time-series-chart
         :datasets="chartDatasets"
         y-axis-label="Preis [ct/kWh]"
+        :y-axis-begin-at-zero="true"
         :zoomable="true"
         :show-legend="showLegend"
         :y-axis-step-size="0.01"
@@ -45,6 +46,14 @@
 
 <script>
 import ComponentState from "../mixins/ComponentState.vue";
+import {
+  TOPIC_PREFIX,
+  CHANNEL_TOPICS,
+  activePriceChannels,
+  priceChartDatasets,
+  priceEntries,
+} from "../electricity_pricing/priceChannels.js";
+import EnergyHardware, { HARDWARE_TOPICS } from "../mixins/EnergyHardware.vue";
 import StatusCard from "./StatusCard.vue";
 import OpenwbTimeSeriesChart from "../OpenwbTimeSeriesChart.vue";
 
@@ -54,23 +63,6 @@ import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 
 library.add(fasRankingStar);
 
-const TOPIC_PREFIX = "openWB/optional/ep";
-
-// Price channels besides the combined price. Sources of the energy mix are off in the chart until
-// switched on in the legend, because they would only clutter the grid price most users care about.
-const PRICE_CHANNELS = [
-  { key: "flexible_tariff", label: "Stromtarif", color: "rgba(139, 0, 0, 0.9)" },
-  { key: "grid_fee", label: "Netzentgelt", color: "rgba(255, 0, 0, 0.4)" },
-  { key: "pv_price", label: "Preis für Erzeugung", color: "rgba(255, 140, 0, 0.9)", hiddenByDefault: true },
-  { key: "bat_price", label: "Preis für Speicherentladung", color: "rgba(0, 90, 200, 0.9)", hiddenByDefault: true },
-  { key: "feed_in_price", label: "Einspeisevergütung", color: "rgba(120, 60, 180, 0.9)", hiddenByDefault: true },
-  { key: "cp_price", label: "Rückspeisung aus Ladepunkten", color: "rgba(0, 150, 110, 0.9)", hiddenByDefault: true },
-];
-
-const CHANNEL_TOPICS = PRICE_CHANNELS.flatMap(({ key }) =>
-  ["get/fault_state", "get/fault_str", "get/prices", "provider"].map((suffix) => `${TOPIC_PREFIX}/${key}/${suffix}`),
-);
-
 export default {
   name: "ElectricityPricingCard",
   components: {
@@ -78,10 +70,15 @@ export default {
     FontAwesomeIcon,
     OpenwbTimeSeriesChart,
   },
-  mixins: [ComponentState],
+  mixins: [ComponentState, EnergyHardware],
   data() {
     return {
-      mqttTopics: [`${TOPIC_PREFIX}/controllable`, `${TOPIC_PREFIX}/get/prices`, ...CHANNEL_TOPICS].map((topic) => ({
+      mqttTopics: [
+        ...HARDWARE_TOPICS.map((entry) => entry.topic),
+        `${TOPIC_PREFIX}/controllable`,
+        `${TOPIC_PREFIX}/get/prices`,
+        ...CHANNEL_TOPICS,
+      ].map((topic) => ({
         topic,
         writeable: false,
       })),
@@ -92,65 +89,18 @@ export default {
     electricityPricingConfigured() {
       return this.epValue("controllable");
     },
-    // proper scaling: timestamp seconds -> milliseconds, price €/Wh -> ct/kWh
     totalPriceEntries() {
-      const entries = this.epValue("get/prices");
-      if (!entries) {
-        return [];
-      }
-      return Object.entries(entries)
-        .map(([key, value]) => ({ timestamp: Number(key) * 1000, value: value * 100000 }))
-        .sort((a, b) => a.timestamp - b.timestamp);
+      return priceEntries(this.epValue("get/prices"));
     },
-    // Die Einzelpreise dürfen nicht weiter reichen als der Gesamtpreis.
-    totalPriceCutoff() {
-      const entries = this.totalPriceEntries;
-      if (entries.length === 0) {
-        return null;
-      }
-      const last = entries[entries.length - 1];
-      if (entries.length === 1) {
-        return new Date().setHours(23, 59, 59, 999).valueOf();
-      }
-      const previous = entries[entries.length - 2];
-      return last.timestamp + (last.timestamp - previous.timestamp) - 1;
-    },
-    // Only channels with a configured provider
     channels() {
-      return PRICE_CHANNELS.flatMap((channel) => {
-        const provider = this.epValue(`${channel.key}/provider`);
-        if (!provider?.type) {
-          return [];
-        }
-        return {
-          ...channel,
-          providerName: provider.name,
-          entries: this.crossReferencedPriceEntries(this.epValue(`${channel.key}/get/prices`)),
-          faultState: this.epValue(`${channel.key}/get/fault_state`) || 0,
-          faultMessage: this.epValue(`${channel.key}/get/fault_str`),
-        };
-      });
+      return activePriceChannels(this.epValue, this.availableHardware);
+    },
+    // Tariff information and status only for the channels that fetch prices; the others are fixed prices
+    providerChannels() {
+      return this.channels.filter((channel) => !channel.requires);
     },
     chartDatasets() {
-      return [
-        {
-          label: "Gesamtpreis",
-          unit: "ct/kWh",
-          color: "rgba(0, 149, 0, 0.9)",
-          backgroundColor: "rgba(0, 149, 0, 0.7)",
-          stepped: true,
-          data: this.totalPriceEntries,
-        },
-        ...this.channels.map((channel) => ({
-          label: channel.label,
-          unit: "ct/kWh",
-          color: channel.color,
-          backgroundColor: channel.color,
-          stepped: true,
-          hiddenByDefault: channel.hiddenByDefault,
-          data: channel.entries,
-        })),
-      ];
+      return priceChartDatasets(this.epValue, this.channels);
     },
     currentPrice() {
       if (this.totalPriceEntries.length === 0) {
@@ -164,10 +114,10 @@ export default {
       },
     },
     combinedState() {
-      return Math.max(0, ...this.channels.map((channel) => channel.faultState));
+      return Math.max(0, ...this.providerChannels.map((channel) => channel.faultState));
     },
     combinedStateMessage() {
-      const messages = this.channels.map(
+      const messages = this.providerChannels.map(
         (channel) => `${channel.label}: ${channel.faultState > 0 ? channel.faultMessage : "Kein Fehler."}`,
       );
       return messages.length > 0 ? messages.join("\n") : undefined;
@@ -179,16 +129,6 @@ export default {
   methods: {
     epValue(path) {
       return this.$store.state.mqtt[`${TOPIC_PREFIX}/${path}`];
-    },
-    crossReferencedPriceEntries(entries) {
-      if (!entries) {
-        return [];
-      }
-      const cutoff = this.totalPriceCutoff;
-      return Object.entries(entries)
-        .map(([key, value]) => ({ timestamp: Number(key) * 1000, value: value * 100000 }))
-        .filter((entry) => cutoff === null || entry.timestamp <= cutoff)
-        .sort((a, b) => a.timestamp - b.timestamp);
     },
   },
 };

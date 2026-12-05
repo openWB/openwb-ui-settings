@@ -42,6 +42,7 @@ export default {
     showLegend: { type: Boolean, default: true },
     minHeight: { type: Number, default: 250 },
     yAxisStepSize: { type: Number, default: undefined },
+    yAxisBeginAtZero: { type: Boolean, default: false },
     // Number of decimal places shown in tooltips; undefined shows the raw, unrounded value.
     tooltipDecimals: { type: Number, default: undefined },
     // Extends the last point of each dataset by the interval of the previous two entries,
@@ -119,12 +120,14 @@ export default {
             type: "time",
             time: { unit: "hour", maxTicksLimit: 24 },
             display: true,
+            grid: { display: false },
             title: { display: true, text: "Uhrzeit" },
             ticks: { font: { size: 12 }, callback: this.formatTickLabel, maxTicksLimit: 0 },
           },
           y: {
             position: "left",
             type: "linear",
+            beginAtZero: this.yAxisBeginAtZero,
             display: "auto",
             title: { font: { size: 12 }, display: true, text: this.yAxisLabel },
             ticks: { font: { size: 12 }, maxTicksLimit: 11, stepSize: this.yAxisStepSize },

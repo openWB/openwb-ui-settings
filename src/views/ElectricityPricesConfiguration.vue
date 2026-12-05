@@ -222,7 +222,7 @@
 
       <openwb-base-card
         v-if="showPvPrice || showBatPrice || showCpPrice || showFeedInPrice"
-        title="Erzeugung, Speicherentladung, Rückspeisung und Einspeisevergütung"
+        :title="sourcePricesTitle"
       >
         <div>
           <div v-if="$store.state.mqtt['openWB/general/extern'] === true">
@@ -232,11 +232,11 @@
             </openwb-base-alert>
           </div>
           <div v-else>
-            <openwb-base-alert subtype="info">
-              Mit dem Preis für Erzeugung, dem Preis für Speicherentladung und dem Preis für Rückspeisung aus
-              Ladepunkten wird der Strom aus PV-Anlage, Speicher und entladenden Fahrzeugen bewertet, wenn die
-              Ladekosten nach dem Strommix berechnet werden. Die Preise für Erzeugung und Speicherentladung können mit
-              einem Hilfsrechner ermittelt werden.
+            <openwb-base-alert
+              v-if="sourcePricesHelp"
+              subtype="info"
+            >
+              {{ sourcePricesHelp }}
             </openwb-base-alert>
             <div
               v-if="showPvPrice"
@@ -267,7 +267,6 @@
                 @apply="applyCalculatedPrice('pv_price', $event)"
               />
             </div>
-            <hr />
             <div
               v-if="showBatPrice"
               class="source-price-group"
@@ -297,7 +296,6 @@
                 @apply="applyCalculatedPrice('bat_price', $event)"
               />
             </div>
-            <hr />
             <div
               v-if="showCpPrice"
               class="source-price-group"
@@ -351,6 +349,7 @@
           v-else
           :datasets="chartDatasets"
           y-axis-label="Preis (ct/kWh)"
+          :y-axis-begin-at-zero="true"
           :tooltip-decimals="2"
           :min-height="480"
         />
@@ -366,6 +365,8 @@
 
 <script>
 import ComponentState from "../components/mixins/ComponentState.vue";
+import { activePriceChannels, priceChartDatasets } from "../components/electricity_pricing/priceChannels.js";
+import EnergyHardware, { HARDWARE_TOPICS } from "../components/mixins/EnergyHardware.vue";
 import OpenwbFlexibleTariffProxy from "../components/electricity_pricing/flexible_tariffs/OpenwbFlexibleTariffProxy.vue";
 import OpenwbGridFeeProxy from "../components/electricity_pricing/grid_fees/OpenwbGridFeeProxy.vue";
 import OpenwbPriceCalculator from "../components/electricity_pricing/PriceCalculator.vue";
@@ -380,6 +381,12 @@ const PRICE_TYPE_OPTIONS = [
   { value: "time_dependent", text: "Zeitabhängiger Tarif (HT/NT)" },
   { value: "dynamic", text: "Dynamischer Tarif (Börsenpreis)" },
 ];
+// "A, B und C"
+function joinList(items, lastSeparator = "und") {
+  return items.length > 1
+    ? `${items.slice(0, -1).join(", ")} ${lastSeparator} ${items[items.length - 1]}`
+    : (items[0] ?? "");
+}
 const PRICE_SOURCES = ["flexible_tariff", "grid_fee", "pv_price", "bat_price", "feed_in_price", "cp_price"];
 
 export default {
@@ -391,17 +398,16 @@ export default {
     OpenwbPricingStatus,
     OpenwbTimeSeriesChart,
   },
-  mixins: [ComponentState],
+  mixins: [ComponentState, EnergyHardware],
   emits: ["save", "reset"],
   data() {
     const mqttTopics = [
+      ...HARDWARE_TOPICS,
       { topic: "openWB/general/extern", writeable: false },
       { topic: "openWB/general/prices/cost_mode", writeable: true },
       { topic: "openWB/general/prices/fixed_price", writeable: true },
       { topic: "openWB/optional/ep/configured", writeable: false },
       { topic: "openWB/optional/ep/get/prices", writeable: false },
-      { topic: "openWB/system/device/+/component/+/config", writeable: false },
-      { topic: "openWB/chargepoint/+/get/evse_signaling", writeable: false },
       { topic: "openWB/system/configurable/flexible_tariffs", writeable: false },
       { topic: "openWB/system/configurable/grid_fees", writeable: false },
     ];
@@ -456,20 +462,6 @@ export default {
     gridFeeProvider() {
       return this.$store.state.mqtt["openWB/optional/ep/grid_fee/provider"];
     },
-    hasComponentType() {
-      const components = Object.values(this.getWildcardTopics("openWB/system/device/+/component/+/config") || {});
-      return (verifier) => components.some((component) => component?.type?.split("_").includes(verifier));
-    },
-    hasInverter() {
-      return this.hasComponentType("inverter");
-    },
-    hasBattery() {
-      return this.hasComponentType("bat");
-    },
-    // Ladepunkt meldet HLC und kann damit bidirektional laden
-    hasBidiChargePoint() {
-      return Object.values(this.getWildcardTopics("openWB/chargepoint/+/get/evse_signaling") || {}).includes("HLC");
-    },
     // Erzeugung, Speicher und Rückspeisung gehen nur bei Strommix in die Ladekosten ein
     costModeIsMix() {
       return this.$store.state.mqtt["openWB/general/prices/cost_mode"] === "mix";
@@ -486,6 +478,38 @@ export default {
     showFeedInPrice() {
       return this.hasInverter;
     },
+    sourcePricesTitle() {
+      const names = [
+        this.showPvPrice && "Erzeugung",
+        this.showBatPrice && "Speicherentladung",
+        this.showCpPrice && "Rückspeisung",
+        this.showFeedInPrice && "Einspeisevergütung",
+      ].filter(Boolean);
+      return joinList(names);
+    },
+    sourcePricesHelp() {
+      const mix = [
+        { shown: this.showPvPrice, price: "Preis für Erzeugung", source: "PV-Anlage" },
+        { shown: this.showBatPrice, price: "Preis für Speicherentladung", source: "Speicher" },
+        { shown: this.showCpPrice, price: "Preis für Rückspeisung aus Ladepunkten", source: "entladenden Fahrzeugen" },
+      ].filter((entry) => entry.shown);
+      if (mix.length === 0) {
+        return "";
+      }
+      const calculable = [this.showPvPrice && "Erzeugung", this.showBatPrice && "Speicherentladung"].filter(Boolean);
+      let text = `Mit dem ${joinList(
+        mix.map((entry) => entry.price),
+        "und dem",
+      )} wird der Strom aus ${joinList(
+        mix.map((entry) => entry.source),
+      )} bewertet, wenn die Ladekosten nach dem Strommix berechnet werden.`;
+      if (calculable.length === 1) {
+        text += ` Der Preis für ${calculable[0]} kann mit einem Hilfsrechner ermittelt werden.`;
+      } else if (calculable.length > 1) {
+        text += ` Die Preise für ${joinList(calculable)} können mit einem Hilfsrechner ermittelt werden.`;
+      }
+      return text;
+    },
     // wie preisbasiertes Laden im Core: ein Stromtarif mit wechselnden Preisen oder Netzentgelte
     showPriceHistory() {
       return (this.flexibleTariffProvider?.type && this.selectedPriceType !== "fixed") || !!this.gridFeeProvider?.type;
@@ -494,76 +518,10 @@ export default {
       return `${(FALLBACK_GRID_PRICE * 100000).toFixed(0)} ct/kWh`;
     },
     chartDatasets() {
-      const mqtt = this.$store.state.mqtt;
-      const combinedPrices = mqtt["openWB/optional/ep/configured"] ? mqtt["openWB/optional/ep/get/prices"] : undefined;
-      const lastCombinedTimestamp = Math.max(0, ...Object.keys(combinedPrices || {}).map(Number));
-      const tariffAndGridFee = this.flexibleTariffProvider?.type && this.gridFeeProvider?.type;
-      // wie die Status-Karte: bei Stromtarif und Netzentgelt Gesamtpreis und Einzelpreise, sonst nur ein Strompreis
-      const series = tariffAndGridFee
-        ? [
-            { label: "Gesamtpreis", prices: combinedPrices, color: "#28a745" },
-            {
-              label: "Stromtarif",
-              prices: mqtt["openWB/optional/ep/flexible_tariff/get/prices"],
-              color: "#8b1a1a",
-              until: lastCombinedTimestamp,
-            },
-            {
-              label: "Netzentgelt",
-              prices: mqtt["openWB/optional/ep/grid_fee/get/prices"],
-              color: "#ff9ea5",
-              until: lastCombinedTimestamp,
-            },
-          ]
-        : [{ label: "Strompreis", prices: combinedPrices, color: "#dc3545" }];
-      // feste Preise reichen weiter als die Strompreise, deshalb am Ende der Strompreise abschneiden
-      const until = lastCombinedTimestamp > 0 ? lastCombinedTimestamp : undefined;
-      series.push(
-        {
-          label: "Preis für Erzeugung",
-          prices: mqtt["openWB/optional/ep/pv_price/get/prices"],
-          color: "#795548",
-          until,
-        },
-        {
-          label: "Preis für Speicherentladung",
-          prices: mqtt["openWB/optional/ep/bat_price/get/prices"],
-          color: "#343a40",
-          until,
-        },
-        {
-          label: "Einspeisevergütung",
-          prices: mqtt["openWB/optional/ep/feed_in_price/get/prices"],
-          color: "#d63384",
-          until,
-        },
-        {
-          label: "Rückspeisung aus Ladepunkten",
-          prices: mqtt["openWB/optional/ep/cp_price/get/prices"],
-          color: "#20c997",
-          until,
-        },
+      const epValue = (path) => this.$store.state.mqtt[`openWB/optional/ep/${path}`];
+      return priceChartDatasets(epValue, activePriceChannels(epValue, this.availableHardware)).filter(
+        (dataset) => dataset.data.length > 0,
       );
-      // in der Legende anwählbar, aber zunächst ausgeblendet
-      const hiddenByDefault = [
-        "Preis für Erzeugung",
-        "Preis für Speicherentladung",
-        "Einspeisevergütung",
-        "Rückspeisung aus Ladepunkten",
-      ];
-      return series
-        .map((entry) => ({
-          label: entry.label,
-          unit: "ct/kWh",
-          color: entry.color,
-          backgroundColor: entry.color,
-          fill: false,
-          stepped: true,
-          borderWidth: 2,
-          hiddenByDefault: hiddenByDefault.includes(entry.label),
-          data: this.pricePoints(entry.prices, entry.until),
-        }))
-        .filter((dataset) => dataset.data.length > 0);
     },
     hasChartData() {
       return this.chartDatasets.length > 0;
@@ -572,17 +530,6 @@ export default {
   methods: {
     saveElectricityPricesConfiguration() {
       this.$emit("save", this.mqttTopicsToPublish);
-    },
-    // €/Wh -> ct/kWh, Sekunden -> Millisekunden
-    pricePoints(prices, untilTimestamp = undefined) {
-      if (!prices || typeof prices !== "object") {
-        return [];
-      }
-      return Object.entries(prices)
-        .filter(([timestamp]) => untilTimestamp === undefined || Number(timestamp) <= untilTimestamp)
-        .map(([timestamp, value]) => ({ timestamp: Number(timestamp) * 1000, value: Number(value) * 100000 }))
-        .filter((point) => Number.isFinite(point.timestamp) && Number.isFinite(point.value))
-        .sort((a, b) => a.timestamp - b.timestamp);
     },
     sourcePrice(source) {
       const price = this.$store.state.mqtt[`openWB/optional/ep/${source}/provider`]?.configuration?.default_price;
