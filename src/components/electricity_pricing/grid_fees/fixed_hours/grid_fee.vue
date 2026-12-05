@@ -1,8 +1,30 @@
 <template>
   <div class="grid-fee-fixed-hours">
     <openwb-base-alert subtype="info">
-      Konfiguriert feste Tarifzeiten, z.b. HT, NT und Standardpreis.
+      Konfiguriert zeitabhängige Netzentgelte, z. B. Hoch- und Niedertarif (HT/NT) oder §14a EnWG Modul 3. Trage als
+      Standardpreis das Netzentgelt ein, das außerhalb aller Tarife gilt (z. B. NT), und lege darunter einen Tarif (z.
+      B. HT) mit Preis, Wochentagen und Uhrzeiten an.
     </openwb-base-alert>
+    <openwb-base-button-group-input
+      title="Netzentgelt im Strompreis enthalten"
+      :buttons="[
+        { buttonValue: true, text: 'Ja' },
+        { buttonValue: false, text: 'Nein' },
+      ]"
+      :model-value="value.configuration.included_in_tariff ?? true"
+      @update:model-value="updateConfiguration($event, 'configuration.included_in_tariff')"
+    >
+      <template #help>
+        <ul class="mb-0">
+          <li>
+            <strong>Ja:</strong> Der Strompreis enthält bereits ein Netzentgelt in Höhe des Standardpreises.
+            Aufgeschlagen wird nur die Abweichung davon (z.B. HT/NT).
+          </li>
+          <li><strong>Nein:</strong> Die Netzentgelte werden vollständig zum Strompreis addiert.</li>
+        </ul>
+        Wirkt erst mit einem Stromtarif. Ohne Stromtarif werden die Netzentgelte allein als Strompreis verwendet.
+      </template>
+    </openwb-base-button-group-input>
     <openwb-base-number-input
       title="Standardpreis"
       :step="0.001"
@@ -12,7 +34,7 @@
       :model-value="parseFloat((value.configuration.default_price * 100000).toFixed(4))"
       @update:model-value="value.configuration.default_price = $event / 100000"
     >
-      <template #help> Standardpreis sofern kein anderer Tarif aktiv ist. </template>
+      <template #help> Gilt immer, wenn kein Tarif aktiv ist, z. B. der Niedertarif (NT). </template>
     </openwb-base-number-input>
     <hr />
     <openwb-base-heading>
