@@ -13,9 +13,13 @@
       @update:model-value="updateConfiguration($event, 'configuration.included_in_tariff')"
     >
       <template #help>
-        Ja: Der Strompreis enthält bereits ein Netzentgelt in Höhe des Standardpreises. Aufgeschlagen wird nur die
-        Abweichung davon (z.B. HT/NT).<br />
-        Nein: Die Netzentgelte werden vollständig zum Strompreis addiert.<br />
+        <ul class="mb-0">
+          <li>
+            <strong>Ja:</strong> Der Strompreis enthält bereits ein Netzentgelt in Höhe des Standardpreises.
+            Aufgeschlagen wird nur die Abweichung davon (z.B. HT/NT).
+          </li>
+          <li><strong>Nein:</strong> Die Netzentgelte werden vollständig zum Strompreis addiert.</li>
+        </ul>
         Wirkt erst mit einem Stromtarif. Ohne Stromtarif werden die Netzentgelte allein als Strompreis verwendet.
       </template>
     </openwb-base-button-group-input>
