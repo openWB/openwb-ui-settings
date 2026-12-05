@@ -1,6 +1,64 @@
 <template>
   <div class="electricityPricesConfig">
     <form name="electricityPricesConfigForm">
+      <openwb-base-card title="Abrechnung der Ladekosten">
+        <div>
+          <div v-if="$store.state.mqtt['openWB/general/extern'] === true">
+            <openwb-base-alert subtype="info">
+              Diese Einstellungen sind nicht verfügbar, solange sich diese openWB im Steuerungsmodus "secondary"
+              befindet.
+            </openwb-base-alert>
+          </div>
+          <div v-else>
+            <openwb-base-button-group-input
+              title="Berechnung der Ladekosten nach"
+              :buttons="[
+                { buttonValue: 'mix', text: 'Strommix' },
+                { buttonValue: 'grid', text: 'Strompreis' },
+                { buttonValue: 'fixed', text: 'Eigenem Preis' },
+              ]"
+              :model-value="$store.state.mqtt['openWB/general/prices/cost_mode']"
+              @update:model-value="updateState('openWB/general/prices/cost_mode', $event)"
+            >
+              <template #help>
+                <ul class="mb-0">
+                  <li>
+                    <strong>Strommix:</strong> Im Lade-Protokoll werden die Anteile der Stromquellen (Netz, PV,
+                    Speicher) berechnet und mit den jeweiligen Preisen multipliziert.
+                  </li>
+                  <li><strong>Strompreis:</strong> Die gesamte Energie wird zum Preis des Stromtarifs berechnet.</li>
+                  <li>
+                    <strong>Eigenem Preis:</strong> Die gesamte Energie wird zu einem festen Preis berechnet, z. B. wenn
+                    die Abrechnung mit dem Arbeitgeber vereinbart ist. Die übrigen Preise und Statistiken bleiben
+                    unverändert.
+                  </li>
+                </ul>
+              </template>
+            </openwb-base-button-group-input>
+            <openwb-base-number-input
+              v-if="$store.state.mqtt['openWB/general/prices/cost_mode'] === 'fixed'"
+              title="Eigener Preis"
+              :step="0.001"
+              :precision="3"
+              unit="ct/kWh"
+              :min="0"
+              required
+              :model-value="$store.state.mqtt['openWB/general/prices/fixed_price'] * 100000"
+              @update:model-value="
+                updateState('openWB/general/prices/fixed_price', parseFloat(($event / 100000).toFixed(8)))
+              "
+            />
+            <openwb-base-alert
+              v-if="$store.state.mqtt['openWB/general/prices/cost_mode'] === 'fixed'"
+              subtype="info"
+            >
+              Der Eigene Preis gilt nur für die Berechnung der Ladekosten. Stromtarif und Netzentgelte werden weiterhin
+              für preisbasiertes Laden verwendet.
+            </openwb-base-alert>
+          </div>
+        </div>
+      </openwb-base-card>
+
       <openwb-base-card title="Stromtarif">
         <div>
           <div v-if="$store.state.mqtt['openWB/general/extern'] === true">
@@ -162,7 +220,10 @@
         </template>
       </openwb-base-card>
 
-      <openwb-base-card title="Erzeugung, Speicherentladung, Rückspeisung und Einspeisevergütung">
+      <openwb-base-card
+        v-if="showPvPrice || showBatPrice || showCpPrice || showFeedInPrice"
+        title="Erzeugung, Speicherentladung, Rückspeisung und Einspeisevergütung"
+      >
         <div>
           <div v-if="$store.state.mqtt['openWB/general/extern'] === true">
             <openwb-base-alert subtype="info">
@@ -177,138 +238,109 @@
               Ladekosten nach dem Strommix berechnet werden. Die Preise für Erzeugung und Speicherentladung können mit
               einem Hilfsrechner ermittelt werden.
             </openwb-base-alert>
-            <openwb-base-number-input
-              title="Preis für Erzeugung"
-              :step="0.001"
-              :precision="3"
-              unit="ct/kWh"
-              :min="0"
-              required
-              :model-value="sourcePrice('pv_price')"
-              @update:model-value="setSourcePrice('pv_price', $event)"
-            />
-            <openwb-base-setting-element>
-              <template #title> Hilfsrechner </template>
-              <openwb-base-click-button
-                class="btn-secondary btn-sm w-auto px-4"
-                @button-clicked="showPvCalculator = !showPvCalculator"
-              >
-                {{ showPvCalculator ? "Ausblenden" : "Einblenden" }}
-              </openwb-base-click-button>
-            </openwb-base-setting-element>
-            <openwb-price-calculator
-              v-if="showPvCalculator"
-              type="pv"
-              @apply="applyCalculatedPrice('pv_price', $event)"
-            />
-            <hr />
-            <openwb-base-number-input
-              title="Preis für Speicherentladung"
-              :step="0.001"
-              :precision="3"
-              unit="ct/kWh"
-              :min="0"
-              required
-              :model-value="sourcePrice('bat_price')"
-              @update:model-value="setSourcePrice('bat_price', $event)"
-            />
-            <openwb-base-setting-element>
-              <template #title> Hilfsrechner </template>
-              <openwb-base-click-button
-                class="btn-secondary btn-sm w-auto px-4"
-                @button-clicked="showBatCalculator = !showBatCalculator"
-              >
-                {{ showBatCalculator ? "Ausblenden" : "Einblenden" }}
-              </openwb-base-click-button>
-            </openwb-base-setting-element>
-            <openwb-price-calculator
-              v-if="showBatCalculator"
-              type="bat"
-              @apply="applyCalculatedPrice('bat_price', $event)"
-            />
-            <hr />
-            <openwb-base-number-input
-              title="Preis für Rückspeisung aus Ladepunkten"
-              :step="0.001"
-              :precision="3"
-              unit="ct/kWh"
-              :min="0"
-              required
-              :model-value="sourcePrice('cp_price')"
-              @update:model-value="setSourcePrice('cp_price', $event)"
+            <div
+              v-if="showPvPrice"
+              class="source-price-group"
             >
-              <template #help>
-                Preis für Strom, den ein bidirektionales Fahrzeug an einem Ladepunkt zurückspeist und der in einem
-                anderen Ladevorgang wieder geladen wird. Standard: 0 ct/kWh.
-              </template>
-            </openwb-base-number-input>
+              <openwb-base-number-input
+                title="Preis für Erzeugung"
+                :step="0.001"
+                :precision="3"
+                unit="ct/kWh"
+                :min="0"
+                required
+                :model-value="sourcePrice('pv_price')"
+                @update:model-value="setSourcePrice('pv_price', $event)"
+              />
+              <openwb-base-setting-element>
+                <template #title> Hilfsrechner </template>
+                <openwb-base-click-button
+                  class="btn-secondary btn-sm w-auto px-4"
+                  @button-clicked="showPvCalculator = !showPvCalculator"
+                >
+                  {{ showPvCalculator ? "Ausblenden" : "Einblenden" }}
+                </openwb-base-click-button>
+              </openwb-base-setting-element>
+              <openwb-price-calculator
+                v-if="showPvCalculator"
+                type="pv"
+                @apply="applyCalculatedPrice('pv_price', $event)"
+              />
+            </div>
             <hr />
-            <openwb-base-number-input
-              title="Einspeisevergütung"
-              :step="0.001"
-              :precision="3"
-              unit="ct/kWh"
-              :min="0"
-              required
-              :model-value="sourcePrice('feed_in_price')"
-              @update:model-value="setSourcePrice('feed_in_price', $event)"
-            />
+            <div
+              v-if="showBatPrice"
+              class="source-price-group"
+            >
+              <openwb-base-number-input
+                title="Preis für Speicherentladung"
+                :step="0.001"
+                :precision="3"
+                unit="ct/kWh"
+                :min="0"
+                required
+                :model-value="sourcePrice('bat_price')"
+                @update:model-value="setSourcePrice('bat_price', $event)"
+              />
+              <openwb-base-setting-element>
+                <template #title> Hilfsrechner </template>
+                <openwb-base-click-button
+                  class="btn-secondary btn-sm w-auto px-4"
+                  @button-clicked="showBatCalculator = !showBatCalculator"
+                >
+                  {{ showBatCalculator ? "Ausblenden" : "Einblenden" }}
+                </openwb-base-click-button>
+              </openwb-base-setting-element>
+              <openwb-price-calculator
+                v-if="showBatCalculator"
+                type="bat"
+                @apply="applyCalculatedPrice('bat_price', $event)"
+              />
+            </div>
+            <hr />
+            <div
+              v-if="showCpPrice"
+              class="source-price-group"
+            >
+              <openwb-base-number-input
+                title="Preis für Rückspeisung aus Ladepunkten"
+                :step="0.001"
+                :precision="3"
+                unit="ct/kWh"
+                :min="0"
+                required
+                :model-value="sourcePrice('cp_price')"
+                @update:model-value="setSourcePrice('cp_price', $event)"
+              >
+                <template #help>
+                  Preis für Strom, den ein bidirektionales Fahrzeug an einem Ladepunkt zurückspeist und der in einem
+                  anderen Ladevorgang wieder geladen wird. Standard: 0 ct/kWh.
+                </template>
+              </openwb-base-number-input>
+            </div>
+            <div
+              v-if="showFeedInPrice"
+              class="source-price-group"
+            >
+              <openwb-base-number-input
+                title="Einspeisevergütung"
+                :step="0.001"
+                :precision="3"
+                unit="ct/kWh"
+                :min="0"
+                required
+                :model-value="sourcePrice('feed_in_price')"
+                @update:model-value="setSourcePrice('feed_in_price', $event)"
+              />
+            </div>
           </div>
         </div>
       </openwb-base-card>
 
-      <openwb-base-card title="Abrechnung der Ladekosten">
-        <div>
-          <div v-if="$store.state.mqtt['openWB/general/extern'] === true">
-            <openwb-base-alert subtype="info">
-              Diese Einstellungen sind nicht verfügbar, solange sich diese openWB im Steuerungsmodus "secondary"
-              befindet.
-            </openwb-base-alert>
-          </div>
-          <div v-else>
-            <openwb-base-button-group-input
-              title="Berechnung der Ladekosten nach"
-              :buttons="[
-                { buttonValue: 'mix', text: 'Strommix' },
-                { buttonValue: 'grid', text: 'Strompreis' },
-                { buttonValue: 'fixed', text: 'Eigenem Preis' },
-              ]"
-              :model-value="$store.state.mqtt['openWB/general/prices/cost_mode']"
-              @update:model-value="updateState('openWB/general/prices/cost_mode', $event)"
-            >
-              <template #help>
-                <ul class="mb-0">
-                  <li>
-                    <strong>Strommix:</strong> Im Lade-Protokoll werden die Anteile der Stromquellen (Netz, PV,
-                    Speicher) berechnet und mit den jeweiligen Preisen multipliziert.
-                  </li>
-                  <li><strong>Strompreis:</strong> Die gesamte Energie wird zum Preis des Stromtarifs berechnet.</li>
-                  <li>
-                    <strong>Eigenem Preis:</strong> Die gesamte Energie wird zu einem festen Preis berechnet, z. B. wenn
-                    die Abrechnung mit dem Arbeitgeber vereinbart ist. Die übrigen Preise und Statistiken bleiben
-                    unverändert.
-                  </li>
-                </ul>
-              </template>
-            </openwb-base-button-group-input>
-            <openwb-base-number-input
-              v-if="$store.state.mqtt['openWB/general/prices/cost_mode'] === 'fixed'"
-              title="Eigener Preis"
-              :step="0.001"
-              :precision="3"
-              unit="ct/kWh"
-              :min="0"
-              required
-              :model-value="$store.state.mqtt['openWB/general/prices/fixed_price'] * 100000"
-              @update:model-value="
-                updateState('openWB/general/prices/fixed_price', parseFloat(($event / 100000).toFixed(8)))
-              "
-            />
-          </div>
-        </div>
-      </openwb-base-card>
-
-      <openwb-base-card title="Preisverlauf">
+      <openwb-base-card
+        v-if="showPriceHistory"
+        title="Preisverlauf"
+      >
         <openwb-base-alert
           v-if="!hasChartData"
           subtype="info"
@@ -368,6 +400,8 @@ export default {
       { topic: "openWB/general/prices/fixed_price", writeable: true },
       { topic: "openWB/optional/ep/configured", writeable: false },
       { topic: "openWB/optional/ep/get/prices", writeable: false },
+      { topic: "openWB/system/device/+/component/+/config", writeable: false },
+      { topic: "openWB/chargepoint/+/get/evse_signaling", writeable: false },
       { topic: "openWB/system/configurable/flexible_tariffs", writeable: false },
       { topic: "openWB/system/configurable/grid_fees", writeable: false },
     ];
@@ -421,6 +455,40 @@ export default {
     },
     gridFeeProvider() {
       return this.$store.state.mqtt["openWB/optional/ep/grid_fee/provider"];
+    },
+    hasComponentType() {
+      const components = Object.values(this.getWildcardTopics("openWB/system/device/+/component/+/config") || {});
+      return (verifier) => components.some((component) => component?.type?.split("_").includes(verifier));
+    },
+    hasInverter() {
+      return this.hasComponentType("inverter");
+    },
+    hasBattery() {
+      return this.hasComponentType("bat");
+    },
+    // Ladepunkt meldet HLC und kann damit bidirektional laden
+    hasBidiChargePoint() {
+      return Object.values(this.getWildcardTopics("openWB/chargepoint/+/get/evse_signaling") || {}).includes("HLC");
+    },
+    // Erzeugung, Speicher und Rückspeisung gehen nur bei Strommix in die Ladekosten ein
+    costModeIsMix() {
+      return this.$store.state.mqtt["openWB/general/prices/cost_mode"] === "mix";
+    },
+    showPvPrice() {
+      return this.costModeIsMix && this.hasInverter;
+    },
+    showBatPrice() {
+      return this.costModeIsMix && this.hasBattery;
+    },
+    showCpPrice() {
+      return this.costModeIsMix && this.hasBidiChargePoint;
+    },
+    showFeedInPrice() {
+      return this.hasInverter;
+    },
+    // wie preisbasiertes Laden im Core: ein Stromtarif mit wechselnden Preisen oder Netzentgelte
+    showPriceHistory() {
+      return (this.flexibleTariffProvider?.type && this.selectedPriceType !== "fixed") || !!this.gridFeeProvider?.type;
     },
     fallbackPriceText() {
       return `${(FALLBACK_GRID_PRICE * 100000).toFixed(0)} ct/kWh`;
@@ -571,3 +639,11 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.source-price-group + .source-price-group {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--bs-border-color, #dee2e6);
+}
+</style>

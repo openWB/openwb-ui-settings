@@ -99,7 +99,7 @@ export default {
         { topic: "openWB/chargepoint/get/power", writeable: false },
         { topic: "openWB/consumer/+/module", writeable: false },
         { topic: "openWB/general/extern", writeable: false },
-        { topic: "openWB/optional/ep/configured", writeable: false },
+        { topic: "openWB/optional/ep/controllable", writeable: false },
         { topic: "openWB/optional/forecast/configured", writeable: false },
         { topic: "openWB/pv/get/power", writeable: false },
         { topic: "openWB/system/device/+/component/+/config", writeable: false },
@@ -215,7 +215,7 @@ export default {
     showElectricityPricingCard: {
       get() {
         return (
-          this.$store.state.mqtt["openWB/optional/ep/configured"] === true &&
+          this.$store.state.mqtt["openWB/optional/ep/controllable"] === true &&
           this.$store.state.mqtt["openWB/general/extern"] === false
         );
       },

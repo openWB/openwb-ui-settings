@@ -81,15 +81,16 @@ export default {
   mixins: [ComponentState],
   data() {
     return {
-      mqttTopics: [`${TOPIC_PREFIX}/configured`, `${TOPIC_PREFIX}/get/prices`, ...CHANNEL_TOPICS].map((topic) => ({
+      mqttTopics: [`${TOPIC_PREFIX}/controllable`, `${TOPIC_PREFIX}/get/prices`, ...CHANNEL_TOPICS].map((topic) => ({
         topic,
         writeable: false,
       })),
     };
   },
   computed: {
+    // wie die Preis-Seite: nur bei Preisen, die sich ändern (kein reiner fester Preis)
     electricityPricingConfigured() {
-      return this.epValue("configured");
+      return this.epValue("controllable");
     },
     // proper scaling: timestamp seconds -> milliseconds, price €/Wh -> ct/kWh
     totalPriceEntries() {
