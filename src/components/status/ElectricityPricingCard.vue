@@ -85,7 +85,7 @@ export default {
     };
   },
   computed: {
-    // wie die Preis-Seite: nur bei Preisen, die sich ändern (kein reiner fester Preis)
+    // nur bei wechselnden Preisen, wie die Preis-Seite
     electricityPricingConfigured() {
       return this.epValue("controllable");
     },
@@ -95,7 +95,7 @@ export default {
     channels() {
       return activePriceChannels(this.epValue, this.availableHardware);
     },
-    // Tariff information and status only for the channels that fetch prices; the others are fixed prices
+    // Only these fetch prices, the others are fixed prices
     providerChannels() {
       return this.channels.filter((channel) => !channel.requires);
     },

@@ -38,9 +38,6 @@ export default {
     previousPage() {
       this.$emit("switchPage", 10);
     },
-    sendCommand(event) {
-      this.$emit("sendCommand", event);
-    },
     endAssistant() {
       this.$emit("endAssistant");
     },

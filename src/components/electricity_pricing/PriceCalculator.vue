@@ -1,48 +1,94 @@
 <template>
   <div class="price-calculator">
-    <openwb-base-alert subtype="info">
-      <p>
-        Das Ergebnis ist nur ein Vorschlag. Du kannst den Preis danach übernehmen oder oben direkt einen eigenen Preis
-        eintragen.
-      </p>
-      <p
-        v-if="type === 'pv'"
-        class="mb-0"
+    <openwb-base-setting-element>
+      <template #title> Hilfsrechner </template>
+      <openwb-base-click-button
+        class="btn-secondary btn-sm w-auto px-4"
+        @button-clicked="open = !open"
       >
-        Berechnet werden die Stromgestehungskosten (LCOE, Levelized Cost of Energy): Investition und Betriebskosten über
-        die Nutzungsdauer, geteilt durch die erzeugte Energie. Kosten und Erträge werden dabei abgezinst.
-      </p>
-      <p
-        v-else
-        class="mb-0"
-      >
-        Berechnet werden die Speicherkosten pro entladener kWh (LCOS, Levelized Cost of Storage). Das ist die gleiche
-        Methode wie bei den Stromgestehungskosten (LCOE): Investition und Betriebskosten über die Lebensdauer, geteilt
-        durch die entladene Energie, abgezinst.
-      </p>
-    </openwb-base-alert>
-    <div v-if="type === 'pv'">
-      <openwb-base-number-input
-        v-model="pvInvestment"
-        title="Investition (Module, Wechselrichter, Montage)"
-        unit="€"
-        :min="0"
-        step="any"
-      />
-      <openwb-base-number-input
-        v-model="pvYield"
-        title="Ertrag im ersten Jahr"
-        unit="kWh"
-        :min="1"
-        step="any"
-      />
-      <openwb-base-number-input
-        v-model="pvYears"
-        title="Nutzungsdauer"
-        unit="Jahre"
-        :min="1"
-        :step="1"
-      />
+        {{ open ? "Ausblenden" : "Einblenden" }}
+      </openwb-base-click-button>
+    </openwb-base-setting-element>
+    <div v-if="open">
+      <openwb-base-alert subtype="info">
+        <p>
+          Das Ergebnis ist nur ein Vorschlag. Du kannst den Preis danach übernehmen oder oben direkt einen eigenen Preis
+          eintragen.
+        </p>
+        <p
+          v-if="type === 'pv'"
+          class="mb-0"
+        >
+          Berechnet werden die Stromgestehungskosten (LCOE, Levelized Cost of Energy): Investition und Betriebskosten
+          über die Nutzungsdauer, geteilt durch die erzeugte Energie. Kosten und Erträge werden dabei abgezinst.
+        </p>
+        <p
+          v-else
+          class="mb-0"
+        >
+          Berechnet werden die Speicherkosten pro entladener kWh (LCOS, Levelized Cost of Storage). Das ist die gleiche
+          Methode wie bei den Stromgestehungskosten (LCOE): Investition und Betriebskosten über die Lebensdauer, geteilt
+          durch die entladene Energie, abgezinst.
+        </p>
+      </openwb-base-alert>
+      <template v-if="type === 'pv'">
+        <openwb-base-number-input
+          v-model="pvInvestment"
+          title="Investition (Module, Wechselrichter, Montage)"
+          unit="€"
+          :min="0"
+          step="any"
+        />
+        <openwb-base-number-input
+          v-model="pvYield"
+          title="Ertrag im ersten Jahr"
+          unit="kWh"
+          :min="1"
+          step="any"
+        />
+        <openwb-base-number-input
+          v-model="pvYears"
+          title="Nutzungsdauer"
+          unit="Jahre"
+          :min="1"
+          :step="1"
+        />
+      </template>
+      <template v-else>
+        <openwb-base-number-input
+          v-model="batInvestment"
+          title="Investition Speicher"
+          unit="€"
+          :min="0"
+          step="any"
+        />
+        <openwb-base-number-input
+          v-model="batCapacity"
+          title="Nutzbare Kapazität"
+          unit="kWh"
+          :min="0.1"
+          step="any"
+          :precision="1"
+        />
+        <openwb-base-number-input
+          v-model="batCyclesPerYear"
+          title="Volllastzyklen pro Jahr"
+          unit=""
+          :min="1"
+          step="any"
+        >
+          <template #help>
+            Entladene Energie pro Jahr geteilt durch die nutzbare Kapazität, typisch 200 bis 300.
+          </template>
+        </openwb-base-number-input>
+        <openwb-base-number-input
+          v-model="batYears"
+          title="Lebensdauer"
+          unit="Jahre"
+          :min="1"
+          :step="1"
+        />
+      </template>
       <openwb-base-setting-element>
         <template #title> Weitere Annahmen </template>
         <openwb-base-click-button
@@ -54,6 +100,7 @@
       </openwb-base-setting-element>
       <div v-if="showAdvanced">
         <openwb-base-number-input
+          v-if="type === 'pv'"
           v-model="pvRunningCosts"
           title="Betriebskosten pro Jahr"
           unit="€"
@@ -61,6 +108,15 @@
           step="any"
         />
         <openwb-base-number-input
+          v-else
+          v-model="batRunningCosts"
+          title="Betriebskosten pro Jahr"
+          unit="€"
+          :min="0"
+          step="any"
+        />
+        <openwb-base-number-input
+          v-if="type === 'pv'"
           v-model="pvDegradation"
           title="Degradation pro Jahr"
           unit="%"
@@ -82,84 +138,26 @@
           </template>
         </openwb-base-number-input>
       </div>
-    </div>
-    <div v-else>
-      <openwb-base-number-input
-        v-model="batInvestment"
-        title="Investition Speicher"
-        unit="€"
-        :min="0"
-        step="any"
-      />
-      <openwb-base-number-input
-        v-model="batCapacity"
-        title="Nutzbare Kapazität"
-        unit="kWh"
-        :min="0.1"
-        step="any"
-        :precision="1"
-      />
-      <openwb-base-number-input
-        v-model="batCyclesPerYear"
-        title="Volllastzyklen pro Jahr"
-        unit=""
-        :min="1"
-        step="any"
+      <openwb-base-alert
+        v-if="type === 'bat'"
+        subtype="warning"
       >
-        <template #help>
-          Entladene Energie pro Jahr geteilt durch die nutzbare Kapazität, typisch 200 bis 300.
-        </template>
-      </openwb-base-number-input>
-      <openwb-base-number-input
-        v-model="batYears"
-        title="Lebensdauer"
-        unit="Jahre"
-        :min="1"
-        :step="1"
-      />
-      <openwb-base-setting-element>
-        <template #title> Weitere Annahmen </template>
-        <openwb-base-click-button
-          class="btn-secondary btn-sm w-auto px-4"
-          @button-clicked="showAdvanced = !showAdvanced"
-        >
-          {{ showAdvanced ? "Ausblenden" : "Einblenden" }}
-        </openwb-base-click-button>
-      </openwb-base-setting-element>
-      <div v-if="showAdvanced">
-        <openwb-base-number-input
-          v-model="batRunningCosts"
-          title="Betriebskosten pro Jahr"
-          unit="€"
-          :min="0"
-          step="any"
-        />
-        <openwb-base-number-input
-          v-model="interestRate"
-          title="Kalkulationszinssatz"
-          unit="%"
-          :min="0"
-          step="any"
-          :precision="1"
-        />
-      </div>
-      <openwb-base-alert subtype="warning">
         Berechnet werden nur die Kosten des Speichers selbst pro entladener kWh. Die Kosten der geladenen Energie und
         die Verluste beim Laden und Entladen sind nicht enthalten.
       </openwb-base-alert>
-    </div>
-    <openwb-base-alert subtype="success">
-      Ergebnis: <strong>{{ resultText }}</strong>
-    </openwb-base-alert>
-    <div class="row justify-content-center w-100 mx-0">
-      <div class="col-md-4 d-flex py-1 justify-content-center">
-        <openwb-base-click-button
-          class="btn-success"
-          :disabled="result === undefined"
-          @click="$emit('apply', result)"
-        >
-          Preis übernehmen
-        </openwb-base-click-button>
+      <openwb-base-alert subtype="success">
+        Ergebnis: <strong>{{ resultText }}</strong>
+      </openwb-base-alert>
+      <div class="row justify-content-center w-100 mx-0">
+        <div class="col-md-4 d-flex py-1 justify-content-center">
+          <openwb-base-click-button
+            class="btn-success"
+            :disabled="result === undefined"
+            @click="apply"
+          >
+            Preis übernehmen
+          </openwb-base-click-button>
+        </div>
       </div>
     </div>
   </div>
@@ -184,6 +182,7 @@ export default {
   emits: ["apply"],
   data() {
     return {
+      open: false,
       showAdvanced: false,
       interestRate: 3,
       pvInvestment: 12000,
@@ -239,6 +238,12 @@ export default {
     },
     resultText() {
       return this.result === undefined ? "-" : `${this.result.toFixed(2)} ct/kWh`;
+    },
+  },
+  methods: {
+    apply() {
+      this.$emit("apply", this.result);
+      this.open = false;
     },
   },
 };

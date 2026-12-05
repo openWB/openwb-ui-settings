@@ -1,7 +1,6 @@
 export const TOPIC_PREFIX = "openWB/optional/ep";
 
-// Price channels besides the combined price. Sources of the energy mix are off in the chart until
-// switched on in the legend, because they would only clutter the grid price most users care about.
+// Sources of the energy mix are hidden in the chart until switched on in the legend.
 export const PRICE_CHANNELS = [
   { key: "flexible_tariff", label: "Stromtarif", color: "rgba(139, 0, 0, 0.9)" },
   { key: "grid_fee", label: "Netzentgelt", color: "rgba(255, 0, 0, 0.4)" },

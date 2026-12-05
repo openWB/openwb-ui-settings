@@ -33,8 +33,8 @@ export default {
     ChartjsLine,
   },
   props: {
-    // Each entry: { label, color, backgroundColor, fill, stepped, tension, borderWidth, unit, data, hiddenByDefault }
-    // hiddenByDefault: the line is off initially, the legend entry stays so it can be switched on by a click.
+    // Each entry: { label, color, backgroundColor, fill, stepped, tension, borderWidth, unit, data }
+    // Optional hiddenByDefault: the line starts off, its legend entry stays clickable.
     // data is an array of { timestamp (ms), value } points, already day-filtered/scaled by the caller.
     datasets: { type: Array, required: true },
     yAxisLabel: { type: String, required: true },
