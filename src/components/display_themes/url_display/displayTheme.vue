@@ -9,10 +9,10 @@
     >
       <template #help>
         Diese Adresse wird vom Display-Browser geöffnet, zum Beispiel die Oberfläche von evcc. Einzutragen ist die
-        IP-Adresse oder der Name des eigenen Servers mit Port, zum Beispiel
-        "http://IP-Adresse-deines-evcc-Servers:7070". Das Ziel muss sich im lokalen Netzwerk befinden, öffentliche Ziele
-        werden nicht akzeptiert. Wird ein Name nicht akzeptiert oder nicht aufgelöst, bitte die IP-Adresse verwenden. Es
-        sollten nur vertrauenswürdige Seiten eingebunden werden.
+        IP-Adresse des Servers mit Port, zum Beispiel "http://IP-Adresse-deines-evcc-Servers:7070". Namen wie evcc.local
+        werden nicht unterstützt. Das Ziel muss sich im lokalen Netzwerk befinden. Die Seite wird eingebettet angezeigt,
+        Weiterleitungen auf andere Adressen werden blockiert. Es sollten nur vertrauenswürdige Seiten eingebunden
+        werden.
       </template>
     </openwb-base-text-input>
   </div>
