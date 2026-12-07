@@ -8,9 +8,10 @@
       @update:model-value="updateConfiguration($event, 'configuration.url')"
     >
       <template #help>
-        Diese Adresse wird vom Display-Browser geöffnet, zum Beispiel die Oberfläche von evcc: http://192.168.1.20:7070.
-        Das Ziel muss sich im lokalen Netzwerk oder im privaten Adressraum (RFC1918) befinden, öffentliche Ziele werden
-        nicht akzeptiert. Wird ein Name nicht akzeptiert oder nicht aufgelöst, bitte die IP-Adresse verwenden. Es
+        Diese Adresse wird vom Display-Browser geöffnet, zum Beispiel die Oberfläche von evcc. Einzutragen ist die
+        IP-Adresse oder der Name des eigenen Servers mit Port, zum Beispiel
+        "http://IP-Adresse-deines-evcc-Servers:7070". Das Ziel muss sich im lokalen Netzwerk befinden, öffentliche Ziele
+        werden nicht akzeptiert. Wird ein Name nicht akzeptiert oder nicht aufgelöst, bitte die IP-Adresse verwenden. Es
         sollten nur vertrauenswürdige Seiten eingebunden werden.
       </template>
     </openwb-base-text-input>
