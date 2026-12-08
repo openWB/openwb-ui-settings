@@ -22,8 +22,9 @@
       </div>
       <p>
         Dieser Softwarestand ist älter oder nicht neuer als der installierte Stand. Der Wechsel ist nur mit einem
-        Werksreset möglich. Alle Einstellungen, Geräte, Ladepunkte und Fahrzeuge sowie Ladeprotokolle und Auswertungen
-        werden unwiederbringlich gelöscht. Die openWB muss danach komplett neu eingerichtet werden.
+        Werksreset möglich. Der Werksreset löscht lokale Einstellungen, Benutzer, Geräte, Ladepunkte, Fahrzeuge,
+        Ladeprotokolle und Auswertungen. Eine eingerichtete openWB-Cloud-Verbindung und bestehende Partnerfreigaben
+        bleiben erhalten.
       </p>
       <p>
         Bitte vorher eine Sicherung erstellen und herunterladen. Der Vorgang benötigt mehrere Neustarts. Die
@@ -380,13 +381,26 @@
             </template>
           </openwb-base-select-input>
           <openwb-base-alert
-            v-if="selectedVersionNeedsReset"
+            v-for="branch in unavailableBranches"
+            :key="branch"
+            subtype="warning"
+          >
+            {{ branch }} ist nicht verfügbar: Es wurde kein passender Tag gefunden.
+          </openwb-base-alert>
+          <openwb-base-alert
+            v-if="selectedVersionNeedsReset && !canDowngrade"
+            subtype="warning"
+          >
+            Für den Downgrade mit Werksreset ist die Berechtigung für die Datenverwaltung erforderlich.
+          </openwb-base-alert>
+          <openwb-base-alert
+            v-else-if="selectedVersionNeedsReset"
             subtype="danger"
           >
             Dieser Wechsel benötigt einen Werksreset. Einstellungen, Ladeprotokolle und Auswertungen werden gelöscht.
           </openwb-base-alert>
           <openwb-base-alert
-            v-else-if="!selectedVersionMetadata"
+            v-else-if="!selectedBranchUnavailable && !selectedVersionMetadata"
             subtype="warning"
           >
             Für dieses Ziel fehlen die Commit-Informationen. Bitte die Versionsliste aktualisieren.
@@ -395,6 +409,7 @@
             v-model="selectedTag"
             title="Tag"
             :options="branchTagOptions"
+            :disabled="selectedBranchUnavailable"
           >
             <template #prefix>
               <font-awesome-icon :icon="['fas', 'tag']" />
@@ -568,8 +583,17 @@ export default {
     selectedVersionMetadata() {
       return this.versionMetadata(this.targetBranch, this.selectedTag);
     },
+    unavailableBranches() {
+      return ["Release", "Beta"].filter((branch) => this.branchUnavailable(branch));
+    },
+    selectedBranchUnavailable() {
+      return this.branchUnavailable(this.targetBranch);
+    },
     selectedVersionNeedsReset() {
       return this.needsVersionReset(this.selectedVersionMetadata) === true;
+    },
+    canDowngrade() {
+      return this.$store.state.mqtt["openWB/system/security/access/DataManagement"] === true;
     },
     pnpIp: {
       get() {
@@ -619,7 +643,9 @@ export default {
     },
     releaseChangeValid() {
       return (
+        !this.selectedBranchUnavailable &&
         this.needsVersionReset(this.selectedVersionMetadata) !== null &&
+        (!this.selectedVersionNeedsReset || this.canDowngrade) &&
         this.targetBranch !== undefined &&
         this.$store.state.mqtt["openWB/system/available_branches"] !== undefined &&
         this.targetBranch in this.$store.state.mqtt["openWB/system/available_branches"] &&
@@ -655,6 +681,7 @@ export default {
       if (source !== undefined) {
         let targetGroup;
         for (const [key, value] of Object.entries(source)) {
+          if (this.branchUnavailable(key)) continue;
           if (officialBranches.includes(key)) {
             targetGroup = 0;
           } else if (key == developmentBranch) {
@@ -664,7 +691,7 @@ export default {
           }
           groups[targetGroup].options.push({
             value: key,
-            text: key + " (" + value.commit + ")",
+            text: `${key} (${value.commit})`,
           });
         }
         groups[0].options.sort(compareBranches);
@@ -757,6 +784,10 @@ export default {
     this.sendSystemCommand("systemFetchVersions");
   },
   methods: {
+    branchUnavailable(branch) {
+      const tags = this.$store.state.mqtt["openWB/system/available_branches"]?.[branch]?.tags;
+      return (branch === "Release" || branch === "Beta") && tags != null && Object.keys(tags).length === 0;
+    },
     versionMetadata(branch, tag) {
       const metadata = this.$store.state.mqtt["openWB/system/available_branches"]?.[branch]?.metadata;
       return (tag === "*HEAD*" ? metadata : metadata?.tags?.[tag]) ?? null;
@@ -777,6 +808,7 @@ export default {
       return metadata.commit !== currentHash && metadata.timestamp <= currentTime;
     },
     requestVersionChange(branch, tag) {
+      if (this.branchUnavailable(branch)) return;
       const metadata = this.versionMetadata(branch, tag);
       const needsReset = this.needsVersionReset(metadata);
       if (needsReset === null) {
@@ -784,6 +816,7 @@ export default {
         return;
       }
       if (needsReset) {
+        if (!this.canDowngrade) return;
         this.resetAcknowledged = false;
         // Bind confirmation to this commit, not a branch/tag which can move.
         this.pendingDowngrade = { branch, tag, target_commit: metadata.commit };
@@ -792,7 +825,7 @@ export default {
       this.sendSystemCommand("systemUpdate", { branch, tag });
     },
     confirmDowngrade(event) {
-      if (event === "downgrade") {
+      if (event === "downgrade" && this.canDowngrade) {
         if (!this.resetAcknowledged || !this.pendingDowngrade) return;
         this.sendSystemCommand("systemDowngrade", { ...this.pendingDowngrade, reset: true });
       }
