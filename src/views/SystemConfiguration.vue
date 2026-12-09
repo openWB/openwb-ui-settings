@@ -1,5 +1,40 @@
 <template>
   <div class="system">
+    <openwb-base-modal-dialog
+      :show="pendingDowngrade !== null"
+      title="Downgrade und Werksreset bestätigen"
+      subtype="danger"
+      :buttons="[
+        {
+          text: 'Downgrade und zurücksetzen',
+          event: 'downgrade',
+          subtype: 'danger',
+          disabled: !resetAcknowledged,
+        },
+      ]"
+      @modal-result="confirmDowngrade"
+    >
+      <div v-if="pendingDowngrade">
+        <p>Ziel: {{ pendingDowngrade.branch }} / {{ pendingDowngrade.tag }}</p>
+        <p>
+          Commit: <code>{{ pendingDowngrade.target_commit }}</code>
+        </p>
+      </div>
+      <p>
+        Dieser Softwarestand ist älter oder nicht neuer als der installierte Stand. Der Wechsel ist nur mit einem
+        Werksreset möglich. Der Werksreset löscht lokale Einstellungen, Benutzer, Geräte, Ladepunkte, Fahrzeuge,
+        Ladeprotokolle und Auswertungen. Eine eingerichtete openWB-Cloud-Verbindung und bestehende Partnerfreigaben
+        bleiben erhalten.
+      </p>
+      <p>
+        Bitte vorher eine Sicherung erstellen und herunterladen. Der Vorgang benötigt mehrere Neustarts. Die
+        Wiederherstellung eines vollständigen Backups mit damaliger Software und Daten bleibt unabhängig davon möglich.
+      </p>
+      <openwb-base-checkbox-input
+        v-model="resetAcknowledged"
+        title="Ich bestätige den Werksreset und den Verlust meiner Einstellungen und historischen Daten."
+      />
+    </openwb-base-modal-dialog>
     <openwb-base-alert
       v-if="!installAssistantActive"
       subtype="danger"
@@ -156,15 +191,19 @@
             Nach einem Update wird die Ladestation direkt neu gestartet! Es werden alle eventuell vorhandenen lokalen
             Änderungen am Programmcode mit dem Update verworfen!
           </openwb-base-alert>
+          <openwb-base-alert subtype="info">
+            Ein Update führt niemals einen Werksreset aus. Zeigt das Update-Ziel auf einen älteren Stand, wird das
+            Update abgelehnt. „Downgrade und zurücksetzen“ ist eine separate Aktion unter Entwicklungszweig.
+          </openwb-base-alert>
           <openwb-base-alert
             v-if="$store.state.mqtt['openWB/system/current_branch'] != 'Release' && !installAssistantActive"
             subtype="danger"
           >
             Du bist nicht auf dem für den normalen Gebrauch empfohlenen Entwicklungszweig "Release". Wir empfehlen, auf
             diesen Zweig zu wechseln, sobald dort eine neue Version verfügbar ist.<br />
-            Bevor ein Update angestoßen wird, sollte immer eine Sicherung erstellt werden! Es kann zwar wieder auf eine
-            ältere Version gewechselt werden, jedoch ist nicht sichergestellt, dass es dabei keine Probleme gibt. Gerade
-            wenn das Datenformat in der neuen Version angepasst wurde, wird eine ältere damit Fehler produzieren.
+            Bevor ein Update angestoßen wird, sollte immer eine Sicherung erstellt und heruntergeladen werden! Ein
+            Rückwechsel auf einen älteren Softwarestand ist nur mit Werksreset möglich. Dabei werden auch Ladeprotokolle
+            und Auswertungen gelöscht.
           </openwb-base-alert>
           <div class="row justify-content-center">
             <div class="col-md-4 d-flex py-1 justify-content-center">
@@ -318,10 +357,12 @@
             Wechsel verworfen!
           </openwb-base-alert>
           <openwb-base-alert subtype="warning">
-            Bevor auf einen neuen Entwicklungszweig gewechselt wird sollte immer eine Sicherung erstellt werden! Es kann
-            zwar wieder auf eine ältere Version gewechselt werden, jedoch ist nicht sichergestellt, dass es dabei keine
-            Probleme gibt. Gerade wenn das Datenformat in der neuen Version angepasst wurde, wird eine ältere damit
-            Fehler produzieren.<br />
+            Vor einem Versionswechsel sollte immer eine Sicherung erstellt und heruntergeladen werden! Ein neuerer Stand
+            kann auch auf einem anderen Entwicklungszweig ohne Reset installiert werden. Ein älterer Stand kann nur
+            zusammen mit einem ausdrücklich bestätigten Werksreset installiert werden. Dabei werden auch Ladeprotokolle
+            und Auswertungen gelöscht. Sind der installierte Stand und das Ziel eindeutig getaggt, entscheidet die
+            Versionsnummer. Andernfalls gilt der Commit-Zeitstempel. Haben zwei verschiedene Commits dieselbe
+            Versionsnummer bzw. denselben maßgeblichen Zeitstempel, ist ebenfalls ein Werksreset nötig.<br />
             Für den normalen Betrieb wird der Zweig "Release" empfohlen. Der Softwarestand wurde ausgiebig getestet,
             sodass ein Fehlverhalten relativ unwahrscheinlich ist.<br />
             Der "Beta" Zweig beinhaltet Vorabversionen, bei denen die Entwicklung soweit abgeschlossen ist. Die
@@ -332,19 +373,44 @@
             Gebrauch gedacht sind.
           </openwb-base-alert>
           <openwb-base-select-input
+            v-model="targetBranch"
             title="Entwicklungszweig"
             :groups="branchGroups"
-            :model-value="$store.state.mqtt['openWB/system/current_branch']"
-            @update:model-value="updateState('openWB/system/current_branch', $event)"
           >
             <template #prefix>
               <font-awesome-icon :icon="['fas', 'code-branch']" />
             </template>
           </openwb-base-select-input>
+          <openwb-base-alert
+            v-for="branch in unavailableBranches"
+            :key="branch"
+            subtype="warning"
+          >
+            {{ branch }} ist nicht verfügbar: Es wurde kein passender Tag gefunden.
+          </openwb-base-alert>
+          <openwb-base-alert
+            v-if="selectedVersionNeedsReset && !canDowngrade"
+            subtype="warning"
+          >
+            Für den Downgrade mit Werksreset ist die Berechtigung für die Datenverwaltung erforderlich.
+          </openwb-base-alert>
+          <openwb-base-alert
+            v-else-if="selectedVersionNeedsReset"
+            subtype="danger"
+          >
+            Dieser Wechsel benötigt einen Werksreset. Einstellungen, Ladeprotokolle und Auswertungen werden gelöscht.
+          </openwb-base-alert>
+          <openwb-base-alert
+            v-else-if="!selectedBranchUnavailable && !selectedVersionMetadata"
+            subtype="warning"
+          >
+            Für dieses Ziel fehlen die Commit-Informationen. Bitte die Versionsliste aktualisieren.
+          </openwb-base-alert>
           <openwb-base-select-input
             v-model="selectedTag"
             title="Tag"
             :options="branchTagOptions"
+            :disabled="selectedBranchUnavailable"
           >
             <template #prefix>
               <font-awesome-icon :icon="['fas', 'tag']" />
@@ -359,7 +425,7 @@
                   @button-clicked="switchBranch()"
                 >
                   <font-awesome-icon :icon="['fas', 'skull-crossbones']" />
-                  Branch und Tag wechseln
+                  {{ selectedVersionNeedsReset ? "Downgrade und zurücksetzen" : "Branch und Tag wechseln" }}
                   <font-awesome-icon :icon="['fas', 'skull-crossbones']" />
                 </openwb-base-click-button>
               </div>
@@ -485,6 +551,7 @@ export default {
         { topic: "openWB/system/current_branch", writeable: false },
         { topic: "openWB/system/current_branch_commit", writeable: false },
         { topic: "openWB/system/current_commit", writeable: false },
+        { topic: "openWB/system/current_commit_hash", writeable: false },
         { topic: "openWB/system/current_missing_commits", writeable: false },
         { topic: "openWB/system/hostname", writeable: false },
         { topic: "openWB/system/ip_address", writeable: false },
@@ -498,9 +565,36 @@ export default {
       ],
       warningAcknowledged: false,
       selectedTag: "*HEAD*",
+      selectedBranch: null,
+      pendingDowngrade: null,
+      resetAcknowledged: false,
     };
   },
   computed: {
+    targetBranch: {
+      get() {
+        return this.selectedBranch ?? this.$store.state.mqtt["openWB/system/current_branch"];
+      },
+      set(value) {
+        this.selectedBranch = value;
+        this.selectedTag = "*HEAD*";
+      },
+    },
+    selectedVersionMetadata() {
+      return this.versionMetadata(this.targetBranch, this.selectedTag);
+    },
+    unavailableBranches() {
+      return ["Release", "Beta"].filter((branch) => this.branchUnavailable(branch));
+    },
+    selectedBranchUnavailable() {
+      return this.branchUnavailable(this.targetBranch);
+    },
+    selectedVersionNeedsReset() {
+      return this.needsVersionReset(this.selectedVersionMetadata) === true;
+    },
+    canDowngrade() {
+      return this.$store.state.mqtt["openWB/system/security/access/DataManagement"] === true;
+    },
     pnpIp: {
       get() {
         return this.$store.state.mqtt["openWB/system/pnp_ip"] || { address: "", prefix: 8 };
@@ -549,18 +643,14 @@ export default {
     },
     releaseChangeValid() {
       return (
-        this.$store.state.mqtt["openWB/system/current_branch"] !== undefined &&
+        !this.selectedBranchUnavailable &&
+        this.needsVersionReset(this.selectedVersionMetadata) !== null &&
+        (!this.selectedVersionNeedsReset || this.canDowngrade) &&
+        this.targetBranch !== undefined &&
         this.$store.state.mqtt["openWB/system/available_branches"] !== undefined &&
-        this.$store.state.mqtt["openWB/system/current_branch"] in
-          this.$store.state.mqtt["openWB/system/available_branches"] &&
-        "tags" in
-          this.$store.state.mqtt["openWB/system/available_branches"][
-            this.$store.state.mqtt["openWB/system/current_branch"]
-          ] &&
-        this.selectedTag in
-          this.$store.state.mqtt["openWB/system/available_branches"][
-            this.$store.state.mqtt["openWB/system/current_branch"]
-          ]["tags"]
+        this.targetBranch in this.$store.state.mqtt["openWB/system/available_branches"] &&
+        "tags" in this.$store.state.mqtt["openWB/system/available_branches"][this.targetBranch] &&
+        this.selectedTag in this.$store.state.mqtt["openWB/system/available_branches"][this.targetBranch]["tags"]
       );
     },
     branchGroups() {
@@ -591,6 +681,7 @@ export default {
       if (source !== undefined) {
         let targetGroup;
         for (const [key, value] of Object.entries(source)) {
+          if (this.branchUnavailable(key)) continue;
           if (officialBranches.includes(key)) {
             targetGroup = 0;
           } else if (key == developmentBranch) {
@@ -600,7 +691,7 @@ export default {
           }
           groups[targetGroup].options.push({
             value: key,
-            text: key + " (" + value.commit + ")",
+            text: `${key} (${value.commit})`,
           });
         }
         groups[0].options.sort(compareBranches);
@@ -609,96 +700,79 @@ export default {
       return groups;
     },
     branchTagOptions() {
-      const compareTags = (a, b) => {
-        if (a.value == b.value) return 0;
-        if (a.value == "*HEAD*") return -1;
-        if (b.value == "*HEAD*") return 1;
-
-        const splitVersion = (version) => {
-          const versionParts = version.split("-");
-          const versionSemver = versionParts[0].split(".").map(Number);
-          let versionSuffix;
-          if (versionParts.length > 1) {
-            versionSuffix = versionParts[1].split(".");
-            versionSuffix[1] = Number(versionSuffix[1]);
-          } else {
-            versionSuffix = ["release", 0];
-          }
-          return {
-            semver: versionSemver,
-            suffix: versionSuffix,
-          };
-        };
-
-        const aVersion = splitVersion(a.value);
-        const bVersion = splitVersion(b.value);
-        if (aVersion.semver[0] > bVersion.semver[0]) return -1;
-        if (aVersion.semver[0] < bVersion.semver[0]) return 1;
-        if (aVersion.semver[1] > bVersion.semver[1]) return -1;
-        if (aVersion.semver[1] < bVersion.semver[1]) return 1;
-        if (aVersion.semver[2] > bVersion.semver[2]) return -1;
-        if (aVersion.semver[2] < bVersion.semver[2]) return 1;
-        switch (aVersion.suffix[0].toLowerCase()) {
-          case "alpha":
-            if (["beta", "rc", "release", "patch"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-          case "beta":
-            if (["alpha"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (["rc", "release", "patch"].includes(bVersion.suffix[0].toLowerCase())) return 1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-          case "rc":
-            if (["alpha", "beta"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (["release", "patch"].includes(bVersion.suffix[0].toLowerCase())) return 1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-          case "release":
-            if (["alpha", "beta", "rc"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (["patch"].includes(bVersion.suffix[0].toLowerCase())) return 1;
-            break;
-          case "patch":
-            if (["alpha", "beta", "rc", "release"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-        }
-        return 0;
-      };
-
-      if (
-        this.$store.state.mqtt["openWB/system/current_branch"] === undefined ||
-        this.$store.state.mqtt["openWB/system/available_branches"] === undefined ||
-        !(
-          this.$store.state.mqtt["openWB/system/current_branch"] in
-          this.$store.state.mqtt["openWB/system/available_branches"]
-        )
-      ) {
-        return [];
-      }
-      var source =
-        this.$store.state.mqtt["openWB/system/available_branches"][
-          this.$store.state.mqtt["openWB/system/current_branch"]
-        ]["tags"];
-      var options = [];
-      if (source !== undefined) {
-        for (const [key, value] of Object.entries(source)) {
-          options.unshift({
-            value: key,
-            text: value,
-          });
-        }
-      }
-      return options.sort(compareTags);
+      const branch = this.$store.state.mqtt["openWB/system/available_branches"]?.[this.targetBranch];
+      const tags = branch?.tags ?? {};
+      const order = new Set(["*HEAD*", ...(branch?.metadata?.ordered_tags ?? []), ...Object.keys(tags)]);
+      return Array.from(order)
+        .filter((tag) => Object.hasOwn(tags, tag))
+        .map((tag) => ({ value: tag, text: tags[tag] }));
     },
   },
   beforeMount() {
     this.sendSystemCommand("systemFetchVersions");
   },
   methods: {
+    branchUnavailable(branch) {
+      const tags = this.$store.state.mqtt["openWB/system/available_branches"]?.[branch]?.tags;
+      return (branch === "Release" || branch === "Beta") && tags != null && Object.keys(tags).length === 0;
+    },
+    versionMetadata(branch, tag) {
+      const metadata = this.$store.state.mqtt["openWB/system/available_branches"]?.[branch]?.metadata;
+      const target = tag === "*HEAD*" ? metadata : metadata?.tags?.[tag];
+      return target ? { ...target, base_commit: metadata.base_commit } : null;
+    },
+    needsVersionReset(metadata) {
+      const currentHash = this.$store.state.mqtt["openWB/system/current_commit_hash"];
+      if (!metadata?.commit || !currentHash || metadata.base_commit !== currentHash) return null;
+      return typeof metadata.reset_required === "boolean" ? metadata.reset_required : null;
+    },
+    requestVersionChange(branch, tag) {
+      if (this.branchUnavailable(branch)) return;
+      const metadata = this.versionMetadata(branch, tag);
+      const needsReset = this.needsVersionReset(metadata);
+      if (needsReset === null) {
+        this.sendSystemCommand("systemFetchVersions");
+        return;
+      }
+      if (needsReset) {
+        if (!this.canDowngrade) return;
+        this.resetAcknowledged = false;
+        // Bind confirmation to this commit, not a branch/tag which can move.
+        this.pendingDowngrade = { branch, tag, target_commit: metadata.commit, resolvedTag: metadata.tag };
+        return;
+      }
+      this.sendSystemCommand("systemUpdate", { branch, tag });
+    },
+    confirmDowngrade(event) {
+      const target = this.pendingDowngrade;
+      const confirmed = event === "downgrade" && this.canDowngrade;
+      if (confirmed && (!this.resetAcknowledged || !target)) return;
+
+      this.pendingDowngrade = null;
+      this.resetAcknowledged = false;
+      if (!confirmed) return;
+
+      const metadata = this.versionMetadata(target.branch, target.tag);
+      if (
+        metadata?.commit !== target.target_commit ||
+        metadata.tag !== target.resolvedTag ||
+        this.needsVersionReset(metadata) !== true
+      ) {
+        this.$root.postClientMessage(
+          "Die Versionsdaten haben sich geändert oder fehlen. Bitte wähle das Ziel erneut.",
+          "warning",
+        );
+        this.sendSystemCommand("systemFetchVersions");
+        return;
+      }
+
+      this.sendSystemCommand("systemDowngrade", {
+        branch: target.branch,
+        tag: target.resolvedTag || target.tag,
+        target_commit: target.target_commit,
+        reset: true,
+      });
+    },
     cidrPrefixToSubnetMask(prefix) {
       const prefixNumber = Number(prefix);
       if (!Number.isInteger(prefixNumber) || prefixNumber < 0 || prefixNumber > 32) {
@@ -730,14 +804,12 @@ export default {
       this.sendSystemCommand("systemShutdown");
     },
     systemUpdate() {
+      // NEVER offer/confirm a factory reset from the normal Update button.
       this.sendSystemCommand("systemUpdate", {});
       // reload hint is handled by page blocker
     },
     switchBranch() {
-      this.sendSystemCommand("systemUpdate", {
-        branch: this.$store.state.mqtt["openWB/system/current_branch"],
-        tag: this.selectedTag,
-      });
+      this.requestVersionChange(this.targetBranch, this.selectedTag);
       // reload hint is handled by page blocker
     },
     filterComponentsByType(components, type) {
