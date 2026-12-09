@@ -1,16 +1,43 @@
 <template>
+  <openwb-base-alert
+    v-if="lastUpdateFailure"
+    :subtype="lastUpdateFailure.type"
+    role="alert"
+  >
+    <strong>Letzte OS-Update-Meldung:</strong> {{ lastUpdateFailure.message }}
+    <br />
+    Fragen oder Probleme?
+    <a
+      href="https://github.com/openWB/core/discussions/4451"
+      target="_blank"
+      rel="noopener noreferrer"
+      >In der openWB-Diskussion melden</a
+    >.
+  </openwb-base-alert>
   <openwb-base-card
     v-if="!prompt && legacyOs && state?.available === true"
     title="Betriebssystem aktualisieren"
     subtype="info"
   >
     <p>Die openWB kann auf das neue Betriebssystem aktualisiert werden. Die Einstellungen bleiben erhalten.</p>
-    <openwb-base-click-button
-      :disabled="!ready"
-      @button-click="forceShow = true"
+    <div class="row">
+      <div class="col-12 col-sm-auto">
+        <openwb-base-click-button
+          class="btn-primary"
+          :disabled="!ready"
+          @button-clicked="forceShow = true"
+        >
+          Aktualisierung vorbereiten
+        </openwb-base-click-button>
+      </div>
+    </div>
+    <p
+      v-if="storageBelowGuide"
+      class="text-warning mt-2"
+      role="status"
     >
-      Aktualisierung vorbereiten
-    </openwb-base-click-button>
+      Aktuell {{ freeStorageLabel }} frei, unter dem Richtwert von rund 4,8 GB.
+    </p>
   </openwb-base-card>
   <openwb-base-modal-dialog
     :show="showPrompt"
@@ -30,6 +57,25 @@
       nicht erreichbar.
     </p>
     <p>Die Auswahl zu freiwilligen Update-Rückmeldungen wird übernommen – auch wenn du diese abgelehnt hast.</p>
+    <p>
+      Plane rund <strong>4,8 GB freien Speicher</strong> auf der Systempartition ein. Eine SD-Karte mit mindestens 16 GB
+      wird empfohlen. Der genaue Bedarf wird beim Start für das jeweilige Image geprüft.
+    </p>
+    <p
+      v-if="freeStorageLabel"
+      :class="{ 'text-warning': storageBelowGuide }"
+    >
+      Aktuell frei: <strong>{{ freeStorageLabel }}</strong>.
+    </p>
+    <p>
+      Fragen oder Probleme?
+      <a
+        href="https://github.com/openWB/core/discussions/4451"
+        target="_blank"
+        rel="noopener noreferrer"
+        >In der openWB-Diskussion melden</a
+      >.
+    </p>
     <p
       v-if="pending"
       role="status"
@@ -50,6 +96,9 @@
 import ComponentState from "./mixins/ComponentState.vue";
 
 const TOPIC = "openWB/system/os_update";
+const MESSAGE_TOPIC = "openWB/system/messages/+";
+// Advisory only. The updater calculates the exact reserve from the signed manifest.
+const STORAGE_GUIDE_BYTES = 4_800_000_000;
 
 export default {
   name: "OpenwbOsUpdate",
@@ -63,6 +112,7 @@ export default {
     return {
       mqttTopics: [
         { topic: TOPIC, writeable: false },
+        { topic: MESSAGE_TOPIC, writeable: false },
         { topic: "openWB/system/update_feedback", writeable: false },
         { topic: "openWB/system/os_version", writeable: false },
         { topic: "openWB/system/security/access/SystemConfiguration", writeable: false },
@@ -79,6 +129,30 @@ export default {
   computed: {
     state() {
       return this.$store.state.mqtt[TOPIC];
+    },
+    lastUpdateFailure() {
+      if (this.prompt) return null;
+      const current = Object.entries(this.getWildcardTopics(MESSAGE_TOPIC))
+        .filter(
+          ([topic, message]) =>
+            /^openWB\/system\/messages\/[0-9]{1,16}$/.test(topic) &&
+            message?.source === "command" &&
+            typeof message.os_update_event === "string" &&
+            typeof message.message === "string",
+        )
+        .sort(([a], [b]) => Number(b.split("/").at(-1)) - Number(a.split("/").at(-1)))[0]?.[1];
+      return current && ["danger", "warning"].includes(current.type) ? current : null;
+    },
+    freeStorageBytes() {
+      const bytes = this.state?.storage_free_bytes;
+      return Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null;
+    },
+    freeStorageLabel() {
+      if (this.freeStorageBytes === null) return "";
+      return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(this.freeStorageBytes / 1e9) + " GB";
+    },
+    storageBelowGuide() {
+      return this.freeStorageBytes !== null && this.freeStorageBytes < STORAGE_GUIDE_BYTES;
     },
     legacyOs() {
       return /(?:^|\D)11(?:\D|$)|\bbullseye\b/i.test(String(this.$store.state.mqtt["openWB/system/os_version"] || ""));
