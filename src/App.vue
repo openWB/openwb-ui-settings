@@ -25,6 +25,10 @@
   <messages />
   <blocker />
   <update-feedback :prompt="true" />
+  <os-update
+    :prompt="true"
+    @send-command="sendCommand"
+  />
 </template>
 
 <script>
@@ -35,6 +39,7 @@ import MqttConnectionState from "./components/OpenwbPageMqttConnectionState.vue"
 import Messages from "./components/OpenwbPageMessages.vue";
 import Blocker from "./components/OpenwbPageBlocker.vue";
 import UpdateFeedback from "./components/OpenwbUpdateFeedback.vue";
+import OsUpdate from "./components/OpenwbOsUpdate.vue";
 import mqtt from "mqtt";
 
 const CONNECTING_GRACE_PERIOD = 10000;
@@ -49,6 +54,7 @@ export default {
     Messages,
     Blocker,
     UpdateFeedback,
+    OsUpdate,
   },
   provide() {
     return { updateFeedbackState: this.updateFeedbackState };
