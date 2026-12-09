@@ -28,6 +28,7 @@
     </openwb-base-alert>
 
     <div v-if="warningAcknowledged || installAssistantActive">
+      <openwb-os-update @send-command="$emit('sendCommand', $event)" />
       <openwb-base-card
         title="System Information"
         subtype="info"
@@ -433,6 +434,7 @@ import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import ComponentState from "../components/mixins/ComponentState.vue";
 import OpenwbSystemReboot from "../components/OpenwbSystemReboot.vue";
 import OpenwbSystemShutdown from "../components/OpenwbSystemShutdown.vue";
+import OpenwbOsUpdate from "../components/OpenwbOsUpdate.vue";
 
 export default {
   name: "OpenwbSystemView",
@@ -440,6 +442,7 @@ export default {
     FontAwesomeIcon,
     OpenwbSystemReboot,
     OpenwbSystemShutdown,
+    OpenwbOsUpdate,
   },
   mixins: [ComponentState],
   props: {
