@@ -825,12 +825,25 @@ export default {
       this.sendSystemCommand("systemUpdate", { branch, tag });
     },
     confirmDowngrade(event) {
-      if (event === "downgrade" && this.canDowngrade) {
-        if (!this.resetAcknowledged || !this.pendingDowngrade) return;
-        this.sendSystemCommand("systemDowngrade", { ...this.pendingDowngrade, reset: true });
-      }
+      const target = this.pendingDowngrade;
+      const confirmed = event === "downgrade" && this.canDowngrade;
+      if (confirmed && (!this.resetAcknowledged || !target)) return;
+
       this.pendingDowngrade = null;
       this.resetAcknowledged = false;
+      if (!confirmed) return;
+
+      const metadata = this.versionMetadata(target.branch, target.tag);
+      if (metadata?.commit !== target.target_commit || this.needsVersionReset(metadata) !== true) {
+        this.$root.postClientMessage(
+          "Die Versionsdaten haben sich geändert oder fehlen. Bitte wähle das Ziel erneut.",
+          "warning",
+        );
+        this.sendSystemCommand("systemFetchVersions");
+        return;
+      }
+
+      this.sendSystemCommand("systemDowngrade", { ...target, reset: true });
     },
     cidrPrefixToSubnetMask(prefix) {
       const prefixNumber = Number(prefix);
