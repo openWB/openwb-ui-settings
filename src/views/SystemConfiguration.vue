@@ -338,11 +338,12 @@
             Wechsel verworfen!
           </openwb-base-alert>
           <openwb-base-alert subtype="warning">
-            Vor einem Versionswechsel sollte immer eine Sicherung erstellt und heruntergeladen werden! Ein neuerer
-            Commit kann auch auf einem anderen Entwicklungszweig ohne Reset installiert werden. Ein älterer Stand kann
-            nur zusammen mit einem ausdrücklich bestätigten Werksreset installiert werden. Dabei werden auch
-            Ladeprotokolle und Auswertungen gelöscht. Als Indiz für die Richtung des Wechsels gilt der
-            Commit-Zeitstempel. Verschiedene Commits mit gleichem Zeitstempel benötigen ebenfalls einen Reset.<br />
+            Vor einem Versionswechsel sollte immer eine Sicherung erstellt und heruntergeladen werden! Ein neuerer Stand
+            kann auch auf einem anderen Entwicklungszweig ohne Reset installiert werden. Ein älterer Stand kann nur
+            zusammen mit einem ausdrücklich bestätigten Werksreset installiert werden. Dabei werden auch Ladeprotokolle
+            und Auswertungen gelöscht. Sind der installierte Stand und das Ziel eindeutig getaggt, entscheidet die
+            Versionsnummer. Andernfalls gilt der Commit-Zeitstempel. Haben zwei verschiedene Commits dieselbe
+            Versionsnummer bzw. denselben maßgeblichen Zeitstempel, ist ebenfalls ein Werksreset nötig.<br />
             <template v-if="hideBullseyeChannels">
               Die aktuelle Softwareentwicklung für Trixie findet im Zweig „t-master“ statt.<br />
             </template>
@@ -538,7 +539,6 @@ export default {
         { topic: "openWB/system/current_branch", writeable: false },
         { topic: "openWB/system/current_branch_commit", writeable: false },
         { topic: "openWB/system/current_commit", writeable: false },
-        { topic: "openWB/system/current_commit_timestamp", writeable: false },
         { topic: "openWB/system/current_commit_hash", writeable: false },
         { topic: "openWB/system/current_missing_commits", writeable: false },
         { topic: "openWB/system/hostname", writeable: false },
@@ -698,77 +698,12 @@ export default {
       return groups;
     },
     branchTagOptions() {
-      const compareTags = (a, b) => {
-        if (a.value == b.value) return 0;
-        if (a.value == "*HEAD*") return -1;
-        if (b.value == "*HEAD*") return 1;
-
-        const splitVersion = (version) => {
-          const versionParts = version.split("-");
-          const versionSemver = versionParts[0].split(".").map(Number);
-          let versionSuffix;
-          if (versionParts.length > 1) {
-            versionSuffix = versionParts[1].split(".");
-            versionSuffix[1] = Number(versionSuffix[1]);
-          } else {
-            versionSuffix = ["release", 0];
-          }
-          return {
-            semver: versionSemver,
-            suffix: versionSuffix,
-          };
-        };
-
-        const aVersion = splitVersion(a.value);
-        const bVersion = splitVersion(b.value);
-        if (aVersion.semver[0] > bVersion.semver[0]) return -1;
-        if (aVersion.semver[0] < bVersion.semver[0]) return 1;
-        if (aVersion.semver[1] > bVersion.semver[1]) return -1;
-        if (aVersion.semver[1] < bVersion.semver[1]) return 1;
-        if (aVersion.semver[2] > bVersion.semver[2]) return -1;
-        if (aVersion.semver[2] < bVersion.semver[2]) return 1;
-        switch (aVersion.suffix[0].toLowerCase()) {
-          case "alpha":
-            if (["beta", "rc", "release", "patch"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-          case "beta":
-            if (["alpha"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (["rc", "release", "patch"].includes(bVersion.suffix[0].toLowerCase())) return 1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-          case "rc":
-            if (["alpha", "beta"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (["release", "patch"].includes(bVersion.suffix[0].toLowerCase())) return 1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-          case "release":
-            if (["alpha", "beta", "rc"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (["patch"].includes(bVersion.suffix[0].toLowerCase())) return 1;
-            break;
-          case "patch":
-            if (["alpha", "beta", "rc", "release"].includes(bVersion.suffix[0].toLowerCase())) return -1;
-            if (aVersion.suffix[1] > bVersion.suffix[1]) return -1;
-            if (aVersion.suffix[1] < bVersion.suffix[1]) return 1;
-            break;
-        }
-        return 0;
-      };
-
-      var source = this.selectedBranchTags;
-      var options = [];
-      if (source !== undefined) {
-        for (const [key, value] of Object.entries(source)) {
-          options.unshift({
-            value: key,
-            text: value,
-          });
-        }
-      }
-      return options.sort(compareTags);
+      const branch = this.availableUpdateBranches[this.targetBranch];
+      const tags = branch?.tags ?? {};
+      const order = new Set(["*HEAD*", ...(branch?.metadata?.ordered_tags ?? []), ...Object.keys(tags)]);
+      return Array.from(order)
+        .filter((tag) => Object.hasOwn(tags, tag))
+        .map((tag) => ({ value: tag, text: tags[tag] }));
     },
   },
   beforeMount() {
@@ -781,22 +716,13 @@ export default {
     },
     versionMetadata(branch, tag) {
       const metadata = this.$store.state.mqtt["openWB/system/available_branches"]?.[branch]?.metadata;
-      return (tag === "*HEAD*" ? metadata : metadata?.tags?.[tag]) ?? null;
+      const target = tag === "*HEAD*" ? metadata : metadata?.tags?.[tag];
+      return target ? { ...target, base_commit: metadata.base_commit } : null;
     },
     needsVersionReset(metadata) {
       const currentHash = this.$store.state.mqtt["openWB/system/current_commit_hash"];
-      const currentTime = this.$store.state.mqtt["openWB/system/current_commit_timestamp"];
-      if (
-        !metadata?.commit ||
-        !currentHash ||
-        !Number.isFinite(metadata.timestamp) ||
-        metadata.timestamp <= 0 ||
-        !Number.isFinite(currentTime) ||
-        currentTime <= 0
-      ) {
-        return null;
-      }
-      return metadata.commit !== currentHash && metadata.timestamp <= currentTime;
+      if (!metadata?.commit || !currentHash || metadata.base_commit !== currentHash) return null;
+      return typeof metadata.reset_required === "boolean" ? metadata.reset_required : null;
     },
     requestVersionChange(branch, tag) {
       if (this.branchUnavailable(branch)) return;
@@ -810,7 +736,7 @@ export default {
         if (!this.canDowngrade) return;
         this.resetAcknowledged = false;
         // Bind confirmation to this commit, not a branch/tag which can move.
-        this.pendingDowngrade = { branch, tag, target_commit: metadata.commit };
+        this.pendingDowngrade = { branch, tag, target_commit: metadata.commit, resolvedTag: metadata.tag };
         return;
       }
       this.sendSystemCommand("systemUpdate", { branch, tag });
@@ -825,7 +751,11 @@ export default {
       if (!confirmed) return;
 
       const metadata = this.versionMetadata(target.branch, target.tag);
-      if (metadata?.commit !== target.target_commit || this.needsVersionReset(metadata) !== true) {
+      if (
+        metadata?.commit !== target.target_commit ||
+        metadata.tag !== target.resolvedTag ||
+        this.needsVersionReset(metadata) !== true
+      ) {
         this.$root.postClientMessage(
           "Die Versionsdaten haben sich geändert oder fehlen. Bitte wähle das Ziel erneut.",
           "warning",
@@ -834,7 +764,12 @@ export default {
         return;
       }
 
-      this.sendSystemCommand("systemDowngrade", { ...target, reset: true });
+      this.sendSystemCommand("systemDowngrade", {
+        branch: target.branch,
+        tag: target.resolvedTag || target.tag,
+        target_commit: target.target_commit,
+        reset: true,
+      });
     },
     cidrPrefixToSubnetMask(prefix) {
       const prefixNumber = Number(prefix);
