@@ -18,7 +18,7 @@
     />
     <openwb-base-text-input
       title="Token"
-      subtype="text"
+      subtype="password"
       required
       :model-value="consumer.configuration.token"
       @update:model-value="updateConfiguration($event, 'configuration.token')"
