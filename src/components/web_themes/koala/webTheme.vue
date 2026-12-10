@@ -134,6 +134,7 @@ export default {
         history_chart: "Verlaufsdiagramm",
         flow_diagram: "Energiefluss",
         sankey_chart: "Sankey-Diagramm",
+        forecast_price_chart: "Prognose & Preis",
       },
     };
   },
@@ -145,6 +146,7 @@ export default {
           "history_chart",
           "daily_totals",
           "sankey_chart",
+          "forecast_price_chart",
         ];
         return slideOrder.map((id) => ({ id }));
       },
