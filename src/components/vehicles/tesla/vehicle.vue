@@ -42,6 +42,7 @@
     </openwb-base-alert>
     <openwb-base-text-input
       title="Refresh Token"
+      subtype="password"
       pattern="^(ey).*"
       required
       :model-value="vehicle.configuration.token ? vehicle.configuration.token.refresh_token : ''"
