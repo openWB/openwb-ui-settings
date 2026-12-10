@@ -59,8 +59,9 @@
           </openwb-base-button-group-input>
           <openwb-base-heading> Vorhandene Zählermodule </openwb-base-heading>
           <openwb-base-alert subtype="info">
-            Die maximale Leistung wird nur für den EVU-Zähler berücksichtigt. Bei Zwischenzählern begrenzt das
-            Lastmanagement rein anhand der maximalen Phasenströme.<br />
+            Das Lastmanagement berücksichtigt bei allen Zählern die maximalen Phasenströme. Zusätzlich gilt die
+            eingestellte maximale Leistung für Bezug und Einspeisung. Bei einem Zwischenzähler deaktiviert 0 kW die
+            zusätzliche Leistungsgrenze.<br />
             Wenn ein Zähler nicht auslesbar ist, wird weiterhin versucht, diesen auszulesen und nach 60s die angenommene
             Leistung im Fehlerfall verwendet, die unten für jeden Zähler eingestellt wird, um eine Überlast zu
             vermeiden. Die angenommene Leistung wird gleichmäßig auf die Phasen verteilt.<br />
