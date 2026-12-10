@@ -106,11 +106,9 @@
               :step="0.1"
               required
               unit="kW"
-              :model-value="
-                ($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_import_power'] ?? 0) / 1000
-              "
+              :model-value="($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_power_limit'] ?? 0) / 1000"
               @update:model-value="
-                updateState('openWB/counter/' + counter.id + '/config/max_import_power', Math.round($event * 1000))
+                updateState('openWB/counter/' + counter.id + '/config/max_power_limit', Math.round($event * 1000))
               "
             >
               <template #help>
@@ -395,7 +393,7 @@ export default {
         { topic: "openWB/consumer/+/module", writeable: false },
         { topic: "openWB/counter/+/config/is_home_consumption_counter", writeable: true },
         { topic: "openWB/counter/+/config/max_currents", writeable: true },
-        { topic: "openWB/counter/+/config/max_import_power", writeable: true },
+        { topic: "openWB/counter/+/config/max_power_limit", writeable: true },
         { topic: "openWB/counter/+/config/max_power_errorcase", writeable: true },
         { topic: "openWB/counter/+/config/max_total_power", writeable: true },
         { topic: "openWB/counter/config/consider_less_charging", writeable: true },
