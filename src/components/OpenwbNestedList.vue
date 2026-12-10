@@ -29,12 +29,7 @@
               :icon="getElementIcon(element)"
             />
             <span v-if="editingGroupId !== element.id">
-              <span
-                style="cursor: pointer"
-                @click="startEditing(element)"
-              >
-                {{ getElementLabel(element) }}
-              </span>
+              {{ getElementLabel(element) }}
             </span>
             <input
               v-else
@@ -209,19 +204,21 @@ export default {
   },
   methods: {
     classes(element) {
-      var myClasses = "";
+      var myClasses = [];
       switch (element.type) {
         case "bat":
-          myClasses += "battery";
+          myClasses.push("battery");
           break;
         case "cp":
-          myClasses += "charge-point";
+          myClasses.push("charge-point");
           break;
         default:
-          myClasses += element.type;
+          if (element.type) {
+            myClasses.push(element.type);
+          }
           break;
       }
-      return myClasses;
+      return myClasses.join(" ");
     },
     // ids are only unique per type (a vehicle and a consumer may share an id), so maps are
     // looked up by "<type>-<id>" first. Lists without such collisions may key by plain id.
@@ -372,7 +369,7 @@ export default {
   color: var(--light);
   font: inherit;
   outline: none;
-  width: 100%;
+  width: auto;
 }
 .element-titel.vehicle {
   background-color: var(--info);
