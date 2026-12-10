@@ -97,7 +97,26 @@
                 updateState('openWB/counter/' + counter.id + '/config/max_total_power', $event * 1000)
               "
             >
-              <template #help> Maximal zulässige Leistung für diesen (Zwischen-)Zähler. </template>
+              <template #help> Maximal zulässige Leistung für den EVU-Zähler. </template>
+            </openwb-base-number-input>
+            <openwb-base-number-input
+              v-else
+              title="Maximale Bezugsleistung"
+              :min="0"
+              :step="0.1"
+              required
+              unit="kW"
+              :model-value="
+                ($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_import_power'] ?? 0) / 1000
+              "
+              @update:model-value="
+                updateState('openWB/counter/' + counter.id + '/config/max_import_power', Math.round($event * 1000))
+              "
+            >
+              <template #help>
+                Begrenzt zusätzlich zu den Phasenströmen den Bezug an diesem Zwischenzähler. Bei 0 kW ist diese
+                zusätzliche Leistungsgrenze deaktiviert.
+              </template>
             </openwb-base-number-input>
             <openwb-base-number-input
               title="Maximaler Strom L1"
@@ -376,6 +395,7 @@ export default {
         { topic: "openWB/consumer/+/module", writeable: false },
         { topic: "openWB/counter/+/config/is_home_consumption_counter", writeable: true },
         { topic: "openWB/counter/+/config/max_currents", writeable: true },
+        { topic: "openWB/counter/+/config/max_import_power", writeable: true },
         { topic: "openWB/counter/+/config/max_power_errorcase", writeable: true },
         { topic: "openWB/counter/+/config/max_total_power", writeable: true },
         { topic: "openWB/counter/config/consider_less_charging", writeable: true },
