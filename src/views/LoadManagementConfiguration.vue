@@ -101,7 +101,7 @@
             </openwb-base-number-input>
             <openwb-base-number-input
               v-else
-              title="Maximale Bezugsleistung"
+              title="Maximale Leistung"
               :min="0"
               :step="0.1"
               required
@@ -114,8 +114,8 @@
               "
             >
               <template #help>
-                Begrenzt zusätzlich zu den Phasenströmen den Bezug an diesem Zwischenzähler. Bei 0 kW ist diese
-                zusätzliche Leistungsgrenze deaktiviert.
+                Begrenzt Bezug und Einspeisung an diesem Zwischenzähler auf denselben Leistungswert. Die Grenzwerte pro
+                Phase gelten weiterhin. Bei 0 kW ist die zusätzliche Leistungsgrenze deaktiviert.
               </template>
             </openwb-base-number-input>
             <openwb-base-number-input
