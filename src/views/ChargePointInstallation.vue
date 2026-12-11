@@ -411,11 +411,11 @@
             <openwb-base-number-input
               v-else
               title="Maximalleistung"
-              :min="22"
+              :min="5"
               :max="420"
               :step="1"
               unit="kW"
-              :precision="5"
+              :precision="1"
               :model-value="ac_current2dc_power(chargePointTemplate.dc_max_current)"
               @update:model-value="updateState(chargePointTemplateKey, dc_power2ac_current($event), 'dc_max_current')"
             />
