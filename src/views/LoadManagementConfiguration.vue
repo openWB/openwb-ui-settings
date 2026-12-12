@@ -59,8 +59,9 @@
           </openwb-base-button-group-input>
           <openwb-base-heading> Vorhandene Zählermodule </openwb-base-heading>
           <openwb-base-alert subtype="info">
-            Die maximale Leistung wird nur für den EVU-Zähler berücksichtigt. Bei Zwischenzählern begrenzt das
-            Lastmanagement rein anhand der maximalen Phasenströme.<br />
+            Das Lastmanagement berücksichtigt bei allen Zählern die maximalen Phasenströme. Zusätzlich gilt die
+            eingestellte maximale Leistung für Bezug und Einspeisung. Bei einem Zwischenzähler deaktiviert 0 kW die
+            zusätzliche Leistungsgrenze.<br />
             Wenn ein Zähler nicht auslesbar ist, wird weiterhin versucht, diesen auszulesen und nach 60s die angenommene
             Leistung im Fehlerfall verwendet, die unten für jeden Zähler eingestellt wird, um eine Überlast zu
             vermeiden. Die angenommene Leistung wird gleichmäßig auf die Phasen verteilt.<br />
@@ -97,7 +98,24 @@
                 updateState('openWB/counter/' + counter.id + '/config/max_total_power', $event * 1000)
               "
             >
-              <template #help> Maximal zulässige Leistung für diesen (Zwischen-)Zähler. </template>
+              <template #help> Maximal zulässige Leistung für den EVU-Zähler. </template>
+            </openwb-base-number-input>
+            <openwb-base-number-input
+              v-else
+              title="Maximale Leistung"
+              :min="0"
+              :step="0.1"
+              required
+              unit="kW"
+              :model-value="($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_power_limit'] ?? 0) / 1000"
+              @update:model-value="
+                updateState('openWB/counter/' + counter.id + '/config/max_power_limit', Math.round($event * 1000))
+              "
+            >
+              <template #help>
+                Begrenzt Bezug und Einspeisung an diesem Zwischenzähler auf denselben Leistungswert. Die Grenzwerte pro
+                Phase gelten weiterhin. Bei 0 kW ist die zusätzliche Leistungsgrenze deaktiviert.
+              </template>
             </openwb-base-number-input>
             <openwb-base-number-input
               title="Maximaler Strom L1"
@@ -376,6 +394,7 @@ export default {
         { topic: "openWB/consumer/+/module", writeable: false },
         { topic: "openWB/counter/+/config/is_home_consumption_counter", writeable: true },
         { topic: "openWB/counter/+/config/max_currents", writeable: true },
+        { topic: "openWB/counter/+/config/max_power_limit", writeable: true },
         { topic: "openWB/counter/+/config/max_power_errorcase", writeable: true },
         { topic: "openWB/counter/+/config/max_total_power", writeable: true },
         { topic: "openWB/counter/config/consider_less_charging", writeable: true },
