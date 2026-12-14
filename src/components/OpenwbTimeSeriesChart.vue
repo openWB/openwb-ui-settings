@@ -34,6 +34,7 @@ export default {
   },
   props: {
     // Each entry: { label, color, backgroundColor, fill, stepped, tension, borderWidth, unit, data }
+    // Optional hiddenByDefault: the line starts off, its legend entry stays clickable.
     // data is an array of { timestamp (ms), value } points, already day-filtered/scaled by the caller.
     datasets: { type: Array, required: true },
     yAxisLabel: { type: String, required: true },
@@ -41,6 +42,7 @@ export default {
     showLegend: { type: Boolean, default: true },
     minHeight: { type: Number, default: 250 },
     yAxisStepSize: { type: Number, default: undefined },
+    yAxisBeginAtZero: { type: Boolean, default: false },
     // Number of decimal places shown in tooltips; undefined shows the raw, unrounded value.
     tooltipDecimals: { type: Number, default: undefined },
     // Extends the last point of each dataset by the interval of the previous two entries,
@@ -66,7 +68,7 @@ export default {
             pointRadius: 0,
             pointHoverRadius: 4,
             borderWidth: dataset.borderWidth ?? 1,
-            hidden: data.length === 0,
+            hidden: data.length === 0 || dataset.hiddenByDefault === true,
             data,
             yAxisID: "y",
             parsing: { xAxisKey: "timestamp", yAxisKey: "value" },
@@ -75,7 +77,7 @@ export default {
       };
     },
     chartDataRead() {
-      return this.chartDataObject.datasets.some((dataset) => dataset.data.length > 0 && !dataset.hidden);
+      return this.chartDataObject.datasets.some((dataset) => dataset.data.length > 0);
     },
     dynamicChartOptions() {
       return {
@@ -98,7 +100,8 @@ export default {
             display: this.showLegend,
             position: "top",
             labels: {
-              filter: (legendItem, chartData) => !chartData.datasets[legendItem.datasetIndex].hidden,
+              // Datasets ohne Daten werden nicht in der Legende angezeigt
+              filter: (legendItem, chartData) => chartData.datasets[legendItem.datasetIndex].data.length > 0,
             },
           },
           zoom: this.zoomable
@@ -117,12 +120,14 @@ export default {
             type: "time",
             time: { unit: "hour", maxTicksLimit: 24 },
             display: true,
+            grid: { display: false },
             title: { display: true, text: "Uhrzeit" },
             ticks: { font: { size: 12 }, callback: this.formatTickLabel, maxTicksLimit: 0 },
           },
           y: {
             position: "left",
             type: "linear",
+            beginAtZero: this.yAxisBeginAtZero,
             display: "auto",
             title: { font: { size: 12 }, display: true, text: this.yAxisLabel },
             ticks: { font: { size: 12 }, maxTicksLimit: 11, stepSize: this.yAxisStepSize },
