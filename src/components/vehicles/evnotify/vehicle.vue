@@ -9,12 +9,14 @@
     />
     <openwb-base-text-input
       title="AKey"
+      subtype="password"
       required
       :model-value="vehicle.configuration.akey"
       @update:model-value="updateConfiguration($event, 'configuration.akey')"
     />
     <openwb-base-text-input
       title="Token"
+      subtype="password"
       required
       :model-value="vehicle.configuration.token"
       @update:model-value="updateConfiguration($event, 'configuration.token')"
