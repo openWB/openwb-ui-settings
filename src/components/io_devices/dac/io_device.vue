@@ -3,7 +3,7 @@
     <openwb-base-alert subtype="info">
       Der Digital-Analog-Wandler (DAC) wird per Modbus TCP angesteuert. Je nach Modell stehen ein oder mehrere
       Analogausgänge mit 0-10V oder 0-20mA zur Verfügung. Die Ausgänge werden in Prozent des gewählten Wertebereichs
-      (0-100%) gesetzt, zum Beispiel von einem Verbraucher vom Typ "Analogausgang (I/O-Gerät)".
+      (0-100%) gesetzt, zum Beispiel von einem Verbraucher vom Typ "Ausgänge (I/O-Gerät)".
     </openwb-base-alert>
     <openwb-base-text-input
       title="IP oder Hostname"

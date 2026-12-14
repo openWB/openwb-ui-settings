@@ -56,18 +56,25 @@ describe("OpenwbConsumerConfigProxy.vue", () => {
     const doSubscribe = vi.fn();
     const doUnsubscribe = vi.fn();
     const wrapper = mount(OpenwbConsumerConfigProxy, {
-      props: { consumer: { ...consumer("analog_io"), configuration: { io_device: null, analog_output: null } } },
+      props: {
+        consumer: { ...consumer("io_output"), configuration: { io_device: null, output_type: null, output: null } },
+      },
       global: {
         mocks: { $store: { state: { mqtt: {} } } },
         mixins: [{ methods: { doSubscribe, doUnsubscribe } }],
-        stubs: { "openwb-base-heading": true, "openwb-base-alert": true, "openwb-base-select-input": true },
+        stubs: {
+          "openwb-base-heading": true,
+          "openwb-base-alert": true,
+          "openwb-base-select-input": true,
+          "openwb-base-button-group-input": true,
+        },
       },
     });
-    await vi.waitFor(() => expect(wrapper.find(".consumer-generic-analog-io").exists()).toBe(true));
+    await vi.waitFor(() => expect(wrapper.find(".consumer-generic-io-output").exists()).toBe(true));
 
     for (let i = 0; i < 3; i++) {
       await wrapper.setProps({
-        consumer: { ...consumer("analog_io"), configuration: { io_device: null, analog_output: null } },
+        consumer: { ...consumer("io_output"), configuration: { io_device: null, output_type: null, output: null } },
       });
       await flushPromises();
     }
