@@ -118,7 +118,7 @@
           :key="key"
           class="col io-state"
         >
-          {{ key }}: {{ value }}
+          {{ key }}: {{ value }}%
         </div>
       </div>
     </openwb-base-card>

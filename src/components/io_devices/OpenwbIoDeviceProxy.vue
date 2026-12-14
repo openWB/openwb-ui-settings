@@ -20,9 +20,20 @@
           </openwb-base-copy-to-clipboard>
         </li>
       </ul>
-      Als Wert wird ein boolean als json oder 0/1 akzeptiert.<br />
-      Beispiel:
-      <span class="text-info">false</span>
+      <span v-if="hasDigitalOutputs">
+        Bei digitalen Ausgängen wird als Wert ein boolean als json oder 0/1 akzeptiert.<br />
+        Beispiel:
+        <span class="text-info">false</span>
+        <br v-if="hasAnalogOutputs" />
+      </span>
+      <span v-if="hasAnalogOutputs">
+        Bei analogen Ausgängen wird als Wert eine Zahl von 0 bis 100 akzeptiert.<br />
+        Beispiele:
+        <span class="text-info">50</span>
+        (int),
+        <span class="text-info">50.5</span>
+        (float)
+      </span>
     </openwb-base-alert>
     <openwb-base-alert subtype="warning">
       Ist die <strong>Benutzerverwaltung</strong> aktiviert und sollen die Ausgänge über MQTT gesteuert werden, dann
@@ -73,6 +84,12 @@ export default {
         }
       }
       return outputs;
+    },
+    hasAnalogOutputs() {
+      return Object.keys(this.ioDevice.output?.analog ?? {}).length > 0;
+    },
+    hasDigitalOutputs() {
+      return Object.keys(this.ioDevice.output?.digital ?? {}).length > 0;
     },
   },
   methods: {
