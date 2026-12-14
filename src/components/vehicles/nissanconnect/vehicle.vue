@@ -44,9 +44,11 @@
       </template>
     </openwb-base-text-input>
     <openwb-base-alert subtype="info">
-      Ruft die bei Nissan gespeicherten Batteriedaten einschließlich ihres Messzeitpunkts ab. Das Fahrzeug wird dabei
-      nicht aktiv aufgeweckt. Ältere Werte behalten ihren ursprünglichen Zeitstempel. Der gespeicherte Kilometerstand
-      wird ebenfalls abgerufen, sofern verfügbar. Abfrageintervalle und Ladegrenzen werden in openWB eingestellt.
+      Nach dem Anstecken und während der Ladung fordert das Modul aktuelle Batteriedaten vom Fahrzeug an, während der
+      Ladung höchstens einmal pro Stunde. Dabei kann das Fahrzeug aufgeweckt werden; neue Fahrzeugdaten sind nicht
+      garantiert. Sonst liest das Modul die bei Nissan gespeicherten Batteriedaten. Ältere Werte behalten ihren
+      ursprünglichen Messzeitpunkt, auch nach einem erfolglosen Versuch. Der gespeicherte Kilometerstand wird ebenfalls
+      abgerufen, sofern verfügbar. Abfrageintervalle und Ladegrenzen werden in openWB eingestellt.
     </openwb-base-alert>
   </div>
 </template>

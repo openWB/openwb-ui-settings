@@ -40,6 +40,7 @@
 
     <openwb-base-text-input
       title="Access-Token"
+      subtype="password"
       required
       :disabled="true"
       pattern="^ory_at_.*$"
@@ -53,6 +54,7 @@
 
     <openwb-base-text-input
       title="Refresh-Token"
+      subtype="password"
       required
       pattern="^ory_rt_.*$"
       :disabled="true"

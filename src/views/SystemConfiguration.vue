@@ -28,6 +28,7 @@
     </openwb-base-alert>
 
     <div v-if="warningAcknowledged || installAssistantActive">
+      <openwb-os-update @send-command="$emit('sendCommand', $event)" />
       <openwb-base-card
         title="System Information"
         subtype="info"
@@ -160,8 +161,10 @@
             v-if="$store.state.mqtt['openWB/system/current_branch'] != 'Release' && !installAssistantActive"
             subtype="danger"
           >
-            Du bist nicht auf dem für den normalen Gebrauch empfohlenen Entwicklungszweig "Release". Wir empfehlen, auf
-            diesen Zweig zu wechseln, sobald dort eine neue Version verfügbar ist.<br />
+            <template v-if="!hideBullseyeChannels">
+              Du bist nicht auf dem für den normalen Gebrauch empfohlenen Entwicklungszweig "Release". Wir empfehlen,
+              auf diesen Zweig zu wechseln, sobald dort eine neue Version verfügbar ist.<br />
+            </template>
             Bevor ein Update angestoßen wird, sollte immer eine Sicherung erstellt werden! Es kann zwar wieder auf eine
             ältere Version gewechselt werden, jedoch ist nicht sichergestellt, dass es dabei keine Probleme gibt. Gerade
             wenn das Datenformat in der neuen Version angepasst wurde, wird eine ältere damit Fehler produzieren.
@@ -180,6 +183,7 @@
           </div>
           <div
             v-if="
+              !hideBullseyeChannels &&
               $store.state.mqtt['openWB/general/extern'] != true &&
               !installAssistantActive &&
               Object.keys(externalChargePoints).length > 0
@@ -270,37 +274,14 @@
           :collapsible="true"
           :collapsed="true"
         >
-          <openwb-base-alert subtype="danger">
-            Wenn die Ladestation ausgeschaltet wird, muss sie komplett spannungsfrei geschaltet werden. Erst beim
-            erneuten Zuschalten der Spannung fährt das System wieder hoch.
-          </openwb-base-alert>
-          <openwb-base-alert subtype="info">
-            Ein Neustart löscht wichtige Protokolle, die bei der Fehlersuche helfen können. <br />Tipp: Erstelle
-            stattdessen zuerst einen <router-link to="/System/Support"> Systembericht </router-link> – das hilft oft
-            mehr und bewahrt alle relevanten Logs.
-          </openwb-base-alert>
-          <template #footer>
-            <div class="row justify-content-center">
-              <div class="col-md-4 d-flex py-1 justify-content-center">
-                <openwb-base-click-button
-                  class="btn-warning"
-                  @button-clicked="systemReboot()"
-                >
-                  Neustart
-                  <font-awesome-icon :icon="['fas', 'undo']" />
-                </openwb-base-click-button>
-              </div>
-              <div class="col-md-4 d-flex py-1 justify-content-center">
-                <openwb-base-click-button
-                  class="btn-danger"
-                  @button-clicked="systemShutdown()"
-                >
-                  Ausschalten
-                  <font-awesome-icon :icon="['fas', 'power-off']" />
-                </openwb-base-click-button>
-              </div>
+          <div class="row justify-content-center">
+            <div class="col-md-4 d-flex py-1 justify-content-center">
+              <openwb-system-reboot @send-command="$emit('sendCommand', $event)" />
             </div>
-          </template>
+            <div class="col-md-4 d-flex py-1 justify-content-center">
+              <openwb-system-shutdown @send-command="$emit('sendCommand', $event)" />
+            </div>
+          </div>
         </openwb-base-card>
       </form>
       <form
@@ -322,12 +303,17 @@
             zwar wieder auf eine ältere Version gewechselt werden, jedoch ist nicht sichergestellt, dass es dabei keine
             Probleme gibt. Gerade wenn das Datenformat in der neuen Version angepasst wurde, wird eine ältere damit
             Fehler produzieren.<br />
-            Für den normalen Betrieb wird der Zweig "Release" empfohlen. Der Softwarestand wurde ausgiebig getestet,
-            sodass ein Fehlverhalten relativ unwahrscheinlich ist.<br />
-            Der "Beta" Zweig beinhaltet Vorabversionen, bei denen die Entwicklung soweit abgeschlossen ist. Die
-            enthaltenen Anpassungen wurden rudimentär getestet, können aber durchaus noch Fehler enthalten.<br />
-            Die aktuelle Softwareentwicklung findet im Zweig "master" statt. Die enthaltenen Anpassungen sind teilweise
-            noch nicht getestet und enthalten potentiell Fehler.<br />
+            <template v-if="hideBullseyeChannels">
+              Die aktuelle Softwareentwicklung für Trixie findet im Zweig „t-master“ statt.<br />
+            </template>
+            <template v-else>
+              Für den normalen Betrieb wird der Zweig "Release" empfohlen. Der Softwarestand wurde ausgiebig getestet,
+              sodass ein Fehlverhalten relativ unwahrscheinlich ist.<br />
+              Der "Beta" Zweig beinhaltet Vorabversionen, bei denen die Entwicklung soweit abgeschlossen ist. Die
+              enthaltenen Anpassungen wurden rudimentär getestet, können aber durchaus noch Fehler enthalten.<br />
+              Die aktuelle Softwareentwicklung findet im Zweig "master" statt. Die enthaltenen Anpassungen sind
+              teilweise noch nicht getestet und enthalten potentiell Fehler.<br />
+            </template>
             Einträge, die mit "feature" beginnen, sind experimentelle Entwicklungszweige, die nicht für den allgemeinen
             Gebrauch gedacht sind.
           </openwb-base-alert>
@@ -430,8 +416,6 @@
 import { library } from "@fortawesome/fontawesome-svg-core";
 import {
   faArrowAltCircleUp as fasArrowAltCircleUp,
-  faUndo as fasUndo,
-  faPowerOff as fasPowerOff,
   faDownload as fasDownload,
   faSkullCrossbones as fasSkullCrossbones,
   faCodeBranch as fasCodeBranch,
@@ -443,8 +427,6 @@ import {
 import { faPython as fabPython, faGithub as fabGithub } from "@fortawesome/free-brands-svg-icons";
 library.add(
   fasArrowAltCircleUp,
-  fasUndo,
-  fasPowerOff,
   fasDownload,
   fasHashtag,
   fasDesktop,
@@ -458,11 +440,17 @@ library.add(
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 
 import ComponentState from "../components/mixins/ComponentState.vue";
+import OpenwbSystemReboot from "../components/OpenwbSystemReboot.vue";
+import OpenwbSystemShutdown from "../components/OpenwbSystemShutdown.vue";
+import OpenwbOsUpdate from "../components/OpenwbOsUpdate.vue";
 
 export default {
   name: "OpenwbSystemView",
   components: {
     FontAwesomeIcon,
+    OpenwbSystemReboot,
+    OpenwbSystemShutdown,
+    OpenwbOsUpdate,
   },
   mixins: [ComponentState],
   props: {
@@ -501,6 +489,21 @@ export default {
     };
   },
   computed: {
+    hideBullseyeChannels() {
+      const { mqtt } = this.$store.state;
+      const os = String(mqtt["openWB/system/os_version"] || "").trim();
+      const branch = mqtt["openWB/system/current_branch"];
+      return /\btrixie\b/i.test(os) || /^13(?:\b|$)/.test(os) || ["t-master", "trixie-next"].includes(branch);
+    },
+    availableUpdateBranches() {
+      const branches = this.$store.state.mqtt["openWB/system/available_branches"] || {};
+      if (!this.hideBullseyeChannels) return branches;
+      return Object.fromEntries(Object.entries(branches).filter(([branch]) => !["Beta", "Release"].includes(branch)));
+    },
+    selectedBranchTags() {
+      const branch = this.$store.state.mqtt["openWB/system/current_branch"];
+      return this.availableUpdateBranches[branch]?.tags || {};
+    },
     pnpIp: {
       get() {
         return this.$store.state.mqtt["openWB/system/pnp_ip"] || { address: "", prefix: 8 };
@@ -548,25 +551,12 @@ export default {
       );
     },
     releaseChangeValid() {
-      return (
-        this.$store.state.mqtt["openWB/system/current_branch"] !== undefined &&
-        this.$store.state.mqtt["openWB/system/available_branches"] !== undefined &&
-        this.$store.state.mqtt["openWB/system/current_branch"] in
-          this.$store.state.mqtt["openWB/system/available_branches"] &&
-        "tags" in
-          this.$store.state.mqtt["openWB/system/available_branches"][
-            this.$store.state.mqtt["openWB/system/current_branch"]
-          ] &&
-        this.selectedTag in
-          this.$store.state.mqtt["openWB/system/available_branches"][
-            this.$store.state.mqtt["openWB/system/current_branch"]
-          ]["tags"]
-      );
+      return Object.hasOwn(this.selectedBranchTags, this.selectedTag);
     },
     branchGroups() {
       const releaseBranch = "Release";
       const betaBranch = "Beta";
-      const developmentBranch = "master";
+      const developmentBranch = this.hideBullseyeChannels ? "t-master" : "master";
       const officialBranches = [releaseBranch, betaBranch];
 
       const compareBranches = (a, b) => {
@@ -582,7 +572,7 @@ export default {
         return 0;
       };
 
-      var source = this.$store.state.mqtt["openWB/system/available_branches"];
+      var source = this.availableUpdateBranches;
       var groups = [
         { label: "Allgemein", options: [] },
         { label: "Alpha-Zweig", options: [] },
@@ -600,7 +590,7 @@ export default {
           }
           groups[targetGroup].options.push({
             value: key,
-            text: key + " (" + value.commit + ")",
+            text: (key === "t-master" && key === developmentBranch ? "Alpha" : key) + " (" + value.commit + ")",
           });
         }
         groups[0].options.sort(compareBranches);
@@ -669,20 +659,7 @@ export default {
         return 0;
       };
 
-      if (
-        this.$store.state.mqtt["openWB/system/current_branch"] === undefined ||
-        this.$store.state.mqtt["openWB/system/available_branches"] === undefined ||
-        !(
-          this.$store.state.mqtt["openWB/system/current_branch"] in
-          this.$store.state.mqtt["openWB/system/available_branches"]
-        )
-      ) {
-        return [];
-      }
-      var source =
-        this.$store.state.mqtt["openWB/system/available_branches"][
-          this.$store.state.mqtt["openWB/system/current_branch"]
-        ]["tags"];
+      var source = this.selectedBranchTags;
       var options = [];
       if (source !== undefined) {
         for (const [key, value] of Object.entries(source)) {
@@ -723,17 +700,12 @@ export default {
       console.debug("updateConfiguration", key, event);
       this.updateState(key, event.value, event.object);
     },
-    systemReboot() {
-      this.sendSystemCommand("systemReboot");
-    },
-    systemShutdown() {
-      this.sendSystemCommand("systemShutdown");
-    },
     systemUpdate() {
       this.sendSystemCommand("systemUpdate", {});
       // reload hint is handled by page blocker
     },
     switchBranch() {
+      if (!this.releaseChangeValid) return;
       this.sendSystemCommand("systemUpdate", {
         branch: this.$store.state.mqtt["openWB/system/current_branch"],
         tag: this.selectedTag,
