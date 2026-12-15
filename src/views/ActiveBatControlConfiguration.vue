@@ -781,8 +781,11 @@ export default {
         const chargeActive = this.$store.state.mqtt["openWB/bat/config/price_charge_activated"];
         // Aktives Laden wird zuerst geprüft und hat Vorrang vor dem Regelmodus
         const modeReachable = limitActive && !(chargeActive && lower >= upper);
-        modeApplies = modeReachable;
-        if (!limitActive && !chargeActive) {
+        const priceControllable = this.$store.state.mqtt["openWB/optional/ep/controllable"];
+        modeApplies = priceControllable && modeReachable;
+        if (!priceControllable) {
+          lines.push("Ohne steuerbaren Strompreis arbeitet der Speicher in Eigenregelung.");
+        } else if (!limitActive && !chargeActive) {
           lines.push("Die Preisgrenzen sind nicht aktiv, der Speicher arbeitet in Eigenregelung.");
         } else if (chargeActive && modeReachable) {
           lines.push(
