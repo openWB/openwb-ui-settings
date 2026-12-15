@@ -579,8 +579,9 @@
                     verhält sich diese Einstellung wie "volle Entladesperre".
                   </div>
                   <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_mode'] === 'mode_charge_pv_production'">
-                    PV-Ertrag wird vorrangig in den Speicher geladen (aktive Ladung)! Weiterer Verbrauch (Hausverbrauch/
-                    Fahrzeugladung/gesteuerte Verbraucher) erzeugt Netzbezug.
+                    Fahrzeuge werden mit Netzstrom geladen, der Hausverbrauch wird durch PV gedeckt und überschüssiger
+                    PV-Ertrag in den Speicher geladen. Ist der PV-Ertrag zu gering, wird der Hausverbrauch aus dem
+                    Speicher gedeckt.
                   </div>
                 </template>
               </openwb-base-button-group-input>
@@ -794,7 +795,7 @@ export default {
         }
         if (mode === "mode_charge_pv_production") {
           lines.push(
-            "PV-Ertrag wird vorrangig im Speicher gespeichert. Verbraucher werden bei Bedarf aus dem Netz versorgt.",
+            "Überschüssiger PV-Ertrag wird im Speicher gespeichert. Ist der PV-Ertrag zu gering, deckt der Speicher den Hausverbrauch. Fahrzeuge werden aus dem Netz versorgt.",
           );
         }
       }
