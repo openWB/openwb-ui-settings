@@ -13,8 +13,8 @@ const SlotStub = {
 function ioDevice(output, model = "M120T") {
   return {
     id: 3,
-    name: "DAC",
-    type: "dac",
+    name: "I/O-Gerät",
+    type: model === "M120T" ? "king_pigeon_mxxt" : "dac",
     configuration: { model },
     input: { analog: {}, digital: {} },
     output,
@@ -41,7 +41,7 @@ async function mountProxy(device) {
       },
     },
   });
-  await vi.waitFor(() => expect(wrapper.find(".io-device-dac").exists()).toBe(true));
+  await vi.waitFor(() => expect(wrapper.find(".io-device-modbus-output").exists()).toBe(true));
   return wrapper;
 }
 
