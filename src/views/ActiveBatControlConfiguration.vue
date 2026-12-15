@@ -496,12 +496,14 @@
                     Es wird nur der Hausverbrauch durch den Speicher ausgeglichen. Die Speicherentladung in Fahrzeuge
                     wird komplett gesperrt! Fahrzeugladung, die nicht durch PV-Überschuss gedeckt werden kann, erzeugt
                     Netzbezug statt Speicherentladung. Kann die Entladung am Speicher nur komplett gesperrt werden,
-                    verhält sich diese Einstellung wie "volle Entladesperre".
+                    verhält sich diese Einstellung wie "volle Entladesperre". Gesteuerte Verbraucher zählen zum
+                    Hausverbrauch, sofern sie unter "Im Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
                   </div>
                   <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_mode'] === 'mode_charge_pv_production'">
                     Fahrzeuge werden mit Netzstrom geladen, der Hausverbrauch wird durch PV gedeckt und überschüssiger
                     PV-Ertrag in den Speicher geladen. Ist der PV-Ertrag zu gering, wird der Hausverbrauch aus dem
-                    Speicher gedeckt.
+                    Speicher gedeckt. Gesteuerte Verbraucher zählen zum Hausverbrauch, sofern sie unter "Im
+                    Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
                   </div>
                 </template>
               </openwb-base-button-group-input>
@@ -517,7 +519,7 @@
                 Eigenregelung.
               </openwb-base-alert>
               <openwb-base-button-group-input
-                title="Preisgrenze für Netzbezug statt Speicherentladung"
+                title="Regelmodus nur bei niedrigem Strompreis anwenden"
                 :buttons="[
                   {
                     buttonValue: false,
@@ -534,7 +536,9 @@
                 @update:model-value="updateState('openWB/bat/config/price_limit_activated', $event)"
               >
                 <template #help>
-                  Fällt der variable Strompreis unter diesen Wert, greift der unten konfigurierte Regelmodus.
+                  Ja: Bis zur Preisgrenze gilt der gewählte Regelmodus, darüber arbeitet der Speicher in Eigenregelung
+                  und entlädt auch für Fahrzeuge und gesteuerte Verbraucher. Nein: Der Regelmodus wird nie angewendet.
+                  Soll er bei jedem Preis gelten, eine sehr hohe Preisgrenze eintragen.
                 </template>
               </openwb-base-button-group-input>
               <openwb-base-number-input
@@ -545,9 +549,11 @@
                 required
                 :model-value="$store.state.mqtt['openWB/bat/config/price_limit'] * 100000"
                 @update:model-value="updateState('openWB/bat/config/price_limit', $event / 100000)"
-              />
+              >
+                <template #help> Über diesem Preis arbeitet der Speicher in Eigenregelung. </template>
+              </openwb-base-number-input>
               <openwb-base-button-group-input
-                :title="`Regelmodus für Strompreise zwischen ${priceLimitLower} und ${priceLimitUpper} ct/kWh`"
+                title="Regelmodus (gilt bis zur Preisgrenze)"
                 :buttons="[
                   {
                     buttonValue: 'mode_no_discharge',
@@ -576,17 +582,19 @@
                     Es wird nur der Hausverbrauch durch den Speicher ausgeglichen. Die Speicherentladung in Fahrzeuge
                     wird komplett gesperrt! Fahrzeugladung, die nicht durch PV-Überschuss gedeckt werden kann, erzeugt
                     Netzbezug statt Speicherentladung. Kann die Entladung am Speicher nur komplett gesperrt werden,
-                    verhält sich diese Einstellung wie "volle Entladesperre".
+                    verhält sich diese Einstellung wie "volle Entladesperre". Gesteuerte Verbraucher zählen zum
+                    Hausverbrauch, sofern sie unter "Im Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
                   </div>
                   <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_mode'] === 'mode_charge_pv_production'">
                     Fahrzeuge werden mit Netzstrom geladen, der Hausverbrauch wird durch PV gedeckt und überschüssiger
                     PV-Ertrag in den Speicher geladen. Ist der PV-Ertrag zu gering, wird der Hausverbrauch aus dem
-                    Speicher gedeckt.
+                    Speicher gedeckt. Gesteuerte Verbraucher zählen zum Hausverbrauch, sofern sie unter "Im
+                    Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
                   </div>
                 </template>
               </openwb-base-button-group-input>
               <openwb-base-button-group-input
-                title="Preisgrenze für Regelmodus"
+                title="Speicher bei niedrigem Strompreis aktiv laden"
                 :buttons="[
                   {
                     buttonValue: false,
@@ -605,6 +613,7 @@
                 <template #help>
                   Fällt der variable Strompreis unter diesen Wert werden alle Speicher mit ihrer eingestellten maximalen
                   Ladeleistung beladen. Befinden sich die Speicher über der oberen Ladeschranke wird der SoC gehalten.
+                  Gilt unabhängig vom Schalter oben.
                 </template>
               </openwb-base-button-group-input>
               <openwb-base-number-input
@@ -764,10 +773,35 @@ export default {
           "Die Konfiguration wird angewendet, sobald ein Fahrzeug lädt oder ein gesteuerter Verbraucher Leistung bezieht.",
         );
       }
+      let modeApplies = controlMode === "manual_limit";
       if (condition === "price_limit") {
-        lines.push(
-          `Die Konfiguration wird abhängig vom Strompreis angewendet (zwischen ${this.priceLimitLower} und ${this.priceLimitUpper} ct/kWh).`,
-        );
+        const upper = this.$store.state.mqtt["openWB/bat/config/price_limit"];
+        const lower = this.$store.state.mqtt["openWB/bat/config/charge_limit"];
+        const limitActive = this.$store.state.mqtt["openWB/bat/config/price_limit_activated"];
+        const chargeActive = this.$store.state.mqtt["openWB/bat/config/price_charge_activated"];
+        // Aktives Laden wird zuerst geprüft und hat Vorrang vor dem Regelmodus
+        const modeReachable = limitActive && !(chargeActive && lower >= upper);
+        modeApplies = modeReachable;
+        if (!limitActive && !chargeActive) {
+          lines.push("Die Preisgrenzen sind nicht aktiv, der Speicher arbeitet in Eigenregelung.");
+        } else if (chargeActive && modeReachable) {
+          lines.push(
+            `Unter ${this.priceLimitLower} ct/kWh wird der Speicher aktiv geladen, bis ${this.priceLimitUpper} ct/kWh gilt der Regelmodus, darüber arbeitet der Speicher in Eigenregelung.`,
+          );
+        } else if (chargeActive) {
+          lines.push(
+            `Bis ${this.priceLimitLower} ct/kWh wird der Speicher aktiv geladen, darüber arbeitet er in Eigenregelung.`,
+          );
+          if (limitActive) {
+            lines.push(
+              "Der Regelmodus greift nie, weil die Grenze zum aktiven Laden nicht unter der Preisgrenze liegt.",
+            );
+          }
+        } else {
+          lines.push(
+            `Bis ${this.priceLimitUpper} ct/kWh gilt der Regelmodus, darüber arbeitet der Speicher in Eigenregelung.`,
+          );
+        }
       }
       // Storage control
       if (condition === "manual" || condition === "vehicle_charging") {
@@ -782,7 +816,7 @@ export default {
         }
       }
       // Mode
-      if (condition === "price_limit" || controlMode === "manual_limit") {
+      if (modeApplies) {
         if (mode === "mode_no_discharge") {
           lines.push(
             "Die Speicherentladung ist vollständig gesperrt. Alle Verbraucher werden durch Netz oder PV versorgt.",
