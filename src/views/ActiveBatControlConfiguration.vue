@@ -409,8 +409,7 @@
                   Der Speicher regelt direkt entsprechend der manuellen Einstellung.
                 </div>
                 <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_condition'] === 'vehicle_charging'">
-                  Der unten eingestellte Regelmodus wird angewendet, sobald ein oder mehrere Fahrzeuge laden oder
-                  gesteuerte Verbraucher Leistung beziehen.
+                  Der unten eingestellte Regelmodus wird angewendet, sobald ein oder mehrere Fahrzeuge laden.
                 </div>
                 <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_condition'] === 'price_limit'">
                   Regelung nach Preisgrenze bei variablen Strompreisen.
@@ -496,14 +495,12 @@
                     Es wird nur der Hausverbrauch durch den Speicher ausgeglichen. Die Speicherentladung in Fahrzeuge
                     wird komplett gesperrt! Fahrzeugladung, die nicht durch PV-Überschuss gedeckt werden kann, erzeugt
                     Netzbezug statt Speicherentladung. Kann die Entladung am Speicher nur komplett gesperrt werden,
-                    verhält sich diese Einstellung wie "volle Entladesperre". Gesteuerte Verbraucher zählen zum
-                    Hausverbrauch, sofern sie unter "Im Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
+                    verhält sich diese Einstellung wie "volle Entladesperre".
                   </div>
                   <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_mode'] === 'mode_charge_pv_production'">
-                    Fahrzeuge werden mit Netzstrom geladen, der Hausverbrauch wird durch PV gedeckt und überschüssiger
-                    PV-Ertrag in den Speicher geladen. Ist der PV-Ertrag zu gering, wird der Hausverbrauch aus dem
-                    Speicher gedeckt. Gesteuerte Verbraucher zählen zum Hausverbrauch, sofern sie unter "Im
-                    Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
+                    Fahrzeuge und Verbraucher außerhalb des Hausverbrauchs werden mit Netzstrom versorgt, der
+                    Hausverbrauch wird durch PV gedeckt und überschüssiger PV-Ertrag in den Speicher geladen. Ist der
+                    PV-Ertrag zu gering, wird der Hausverbrauch aus dem Speicher gedeckt.
                   </div>
                 </template>
               </openwb-base-button-group-input>
@@ -582,14 +579,12 @@
                     Es wird nur der Hausverbrauch durch den Speicher ausgeglichen. Die Speicherentladung in Fahrzeuge
                     wird komplett gesperrt! Fahrzeugladung, die nicht durch PV-Überschuss gedeckt werden kann, erzeugt
                     Netzbezug statt Speicherentladung. Kann die Entladung am Speicher nur komplett gesperrt werden,
-                    verhält sich diese Einstellung wie "volle Entladesperre". Gesteuerte Verbraucher zählen zum
-                    Hausverbrauch, sofern sie unter "Im Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
+                    verhält sich diese Einstellung wie "volle Entladesperre".
                   </div>
                   <div v-if="$store.state.mqtt['openWB/bat/config/power_limit_mode'] === 'mode_charge_pv_production'">
-                    Fahrzeuge werden mit Netzstrom geladen, der Hausverbrauch wird durch PV gedeckt und überschüssiger
-                    PV-Ertrag in den Speicher geladen. Ist der PV-Ertrag zu gering, wird der Hausverbrauch aus dem
-                    Speicher gedeckt. Gesteuerte Verbraucher zählen zum Hausverbrauch, sofern sie unter "Im
-                    Hausverbrauch berücksichtigen?" nicht auf "Nein" stehen.
+                    Fahrzeuge und Verbraucher außerhalb des Hausverbrauchs werden mit Netzstrom versorgt, der
+                    Hausverbrauch wird durch PV gedeckt und überschüssiger PV-Ertrag in den Speicher geladen. Ist der
+                    PV-Ertrag zu gering, wird der Hausverbrauch aus dem Speicher gedeckt.
                   </div>
                 </template>
               </openwb-base-button-group-input>
@@ -769,9 +764,7 @@ export default {
         lines.push("Die Konfiguration wird dauerhaft angewendet.");
       }
       if (condition === "vehicle_charging") {
-        lines.push(
-          "Die Konfiguration wird angewendet, sobald ein Fahrzeug lädt oder ein gesteuerter Verbraucher Leistung bezieht.",
-        );
+        lines.push("Die Konfiguration wird angewendet, sobald ein Fahrzeug lädt.");
       }
       let modeApplies = controlMode === "manual_limit";
       if (condition === "price_limit") {
@@ -827,12 +820,12 @@ export default {
         }
         if (mode === "mode_discharge_home_consumption") {
           lines.push(
-            "Der Speicher versorgt ausschließlich den Hausverbrauch. Fahrzeugladung erfolgt nicht aus dem Speicher.",
+            "Der Speicher versorgt ausschließlich den Hausverbrauch. Fahrzeuge und Verbraucher außerhalb des Hausverbrauchs werden nicht aus dem Speicher versorgt.",
           );
         }
         if (mode === "mode_charge_pv_production") {
           lines.push(
-            "Überschüssiger PV-Ertrag wird im Speicher gespeichert. Ist der PV-Ertrag zu gering, deckt der Speicher den Hausverbrauch. Fahrzeuge werden aus dem Netz versorgt.",
+            "Überschüssiger PV-Ertrag wird im Speicher gespeichert. Ist der PV-Ertrag zu gering, deckt der Speicher den Hausverbrauch. Fahrzeuge und Verbraucher außerhalb des Hausverbrauchs werden aus dem Netz versorgt.",
           );
         }
       }
