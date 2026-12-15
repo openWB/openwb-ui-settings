@@ -2,38 +2,58 @@
   <div>
     <openwb-base-heading> Einstellungen für I/O-Modul "{{ ioDevice.name }}" </openwb-base-heading>
     <openwb-base-alert
-      v-if="outputs.length"
+      v-if="analogOutputTopics.length > 0 || digitalOutputTopics.length > 0"
       subtype="info"
     >
       Die Ausgänge können über die folgenden Topics manuell per MQTT geschaltet werden. Falls Ausgänge in Aktionen
-      konfiguriert werden, überschreibt das manuelle Setzen den Status.
-      <ul>
-        <li
-          v-for="output in outputs"
-          :key="output"
-        >
-          <openwb-base-copy-to-clipboard
-            class="text-info"
-            tooltip="Topic kopieren"
+      konfiguriert oder von Verbrauchern gesteuert werden, überschreibt das manuelle Setzen den Status.
+      <div
+        v-if="analogOutputTopics.length > 0"
+        class="mt-2"
+      >
+        <strong>Analoge Ausgänge</strong>
+        <ul class="mb-1">
+          <li
+            v-for="topic in analogOutputTopics"
+            :key="topic"
           >
-            {{ output }}
-          </openwb-base-copy-to-clipboard>
-        </li>
-      </ul>
-      <span v-if="hasDigitalOutputs">
-        Bei digitalen Ausgängen wird als Wert ein boolean als json oder 0/1 akzeptiert.<br />
-        Beispiel:
-        <span class="text-info">false</span>
-        <br v-if="hasAnalogOutputs" />
-      </span>
-      <span v-if="hasAnalogOutputs">
-        Bei analogen Ausgängen wird als Wert eine Zahl von 0 bis 100 akzeptiert.<br />
+            <openwb-base-copy-to-clipboard
+              class="text-info"
+              tooltip="Topic kopieren"
+            >
+              {{ topic }}
+            </openwb-base-copy-to-clipboard>
+          </li>
+        </ul>
+        Als Wert wird eine Zahl von 0 bis 100 akzeptiert.<br />
         Beispiele:
         <span class="text-info">50</span>
         (int),
         <span class="text-info">50.5</span>
         (float)
-      </span>
+      </div>
+      <div
+        v-if="digitalOutputTopics.length > 0"
+        class="mt-2"
+      >
+        <strong>Digitale Ausgänge</strong>
+        <ul class="mb-1">
+          <li
+            v-for="topic in digitalOutputTopics"
+            :key="topic"
+          >
+            <openwb-base-copy-to-clipboard
+              class="text-info"
+              tooltip="Topic kopieren"
+            >
+              {{ topic }}
+            </openwb-base-copy-to-clipboard>
+          </li>
+        </ul>
+        Als Wert wird ein boolean als json oder 0/1 akzeptiert.<br />
+        Beispiel:
+        <span class="text-info">false</span>
+      </div>
     </openwb-base-alert>
     <openwb-base-alert subtype="warning">
       Ist die <strong>Benutzerverwaltung</strong> aktiviert und sollen die Ausgänge über MQTT gesteuert werden, dann
@@ -69,27 +89,15 @@ export default {
         errorComponent: OpenwbIoDeviceConfigFallback,
       });
     },
-    outputs() {
-      const outputs = [];
-      if (this.ioDevice.output) {
-        if (this.ioDevice.output.analog) {
-          for (const key in this.ioDevice.output.analog) {
-            outputs.push(`openWB/set/system/io/${this.ioDevice.id}/set/manual/analog_output/${key}`);
-          }
-        }
-        if (this.ioDevice.output.digital) {
-          for (const key in this.ioDevice.output.digital) {
-            outputs.push(`openWB/set/system/io/${this.ioDevice.id}/set/manual/digital_output/${key}`);
-          }
-        }
-      }
-      return outputs;
+    analogOutputTopics() {
+      return Object.keys(this.ioDevice.output?.analog ?? {}).map(
+        (output) => `openWB/set/system/io/${this.ioDevice.id}/set/manual/analog_output/${output}`,
+      );
     },
-    hasAnalogOutputs() {
-      return Object.keys(this.ioDevice.output?.analog ?? {}).length > 0;
-    },
-    hasDigitalOutputs() {
-      return Object.keys(this.ioDevice.output?.digital ?? {}).length > 0;
+    digitalOutputTopics() {
+      return Object.keys(this.ioDevice.output?.digital ?? {}).map(
+        (output) => `openWB/set/system/io/${this.ioDevice.id}/set/manual/digital_output/${output}`,
+      );
     },
   },
   methods: {
