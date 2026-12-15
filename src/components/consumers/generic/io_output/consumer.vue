@@ -18,7 +18,7 @@
       entsprechendes Gerät an.
     </openwb-base-alert>
     <openwb-base-alert
-      v-else-if="configuredOutputMissing"
+      v-if="configuredOutputMissing"
       subtype="danger"
     >
       Der konfigurierte Ausgang "{{ consumer.configuration.output }}" des I/O-Geräts mit der ID

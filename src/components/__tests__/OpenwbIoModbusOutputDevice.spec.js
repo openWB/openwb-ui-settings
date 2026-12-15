@@ -196,11 +196,28 @@ describe("io_devices/OpenwbIoModbusOutputDevice.vue", () => {
       expect(events.output).toEqual({ analog: { AO1: 0 }, digital: {} });
     });
 
-    it("keeps the signal range of outputs that exist in the new model", () => {
+    it("sets the standard range for outputs that are new in the model", () => {
       const events = changeModel({ model: "Single", full_signal_range: { AO1: true } }, "Dual");
-      expect(events["configuration.full_signal_range"]).toEqual({ AO1: true, AO2: false });
-      const reduced = changeModel({ model: "Dual", full_signal_range: { AO1: true, AO2: true } }, "Single");
-      expect(reduced["configuration.full_signal_range"]).toEqual({ AO1: true });
+      expect(events["configuration.full_signal_range.AO2"]).toBe(false);
+    });
+
+    it("does not touch the signal range of outputs that exist in the new model", () => {
+      const events = changeModel({ model: "Single", full_signal_range: { AO1: true } }, "Dual");
+      expect(Object.keys(events)).not.toContain("configuration.full_signal_range.AO1");
+      expect(Object.keys(events)).not.toContain("configuration.full_signal_range");
+    });
+
+    it("removes the signal range of outputs that the new model does not have", () => {
+      const events = changeModel({ model: "Dual", full_signal_range: { AO1: true, AO2: true } }, "Single");
+      expect(Object.keys(events)).toContain("configuration.full_signal_range.AO2");
+      expect(events["configuration.full_signal_range.AO2"]).toBeUndefined();
+      expect(Object.keys(events)).not.toContain("configuration.full_signal_range.AO1");
+    });
+
+    it("sets the standard range for all outputs if no signal range is configured yet", () => {
+      const events = changeModel({ model: "Single" }, "Dual");
+      expect(events["configuration.full_signal_range.AO1"]).toBe(false);
+      expect(events["configuration.full_signal_range.AO2"]).toBe(false);
     });
 
     it("only changes the model if it is unknown", () => {

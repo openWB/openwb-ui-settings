@@ -144,7 +144,6 @@ export default {
       // Die Ausgänge ergeben sich aus dem Modell. Das Backend gleicht sie beim Speichern ebenfalls ab, hier
       // werden sie sofort angepasst, damit auch die Topics im Hinweis zum Gerät zum gewählten Modell passen.
       const pins = (names, value) => Object.fromEntries((names ?? []).map((name) => [name, value]));
-      const fullSignalRange = this.ioDevice.configuration.full_signal_range ?? {};
       this.updateConfiguration(
         {
           analog: pins(
@@ -155,10 +154,17 @@ export default {
         },
         "output",
       );
-      this.updateConfiguration(
-        Object.fromEntries(model.analogOutputs.map((output) => [output.name, fullSignalRange[output.name] === true])),
-        "configuration.full_signal_range",
-      );
+      // Der Signalbereich wird je Ausgang angepasst und nicht als Ganzes ersetzt, damit bestehende Einstellungen
+      // (auch zwischenzeitlich geänderte) erhalten bleiben. Ein auf undefined gesetzter Schlüssel entfällt beim
+      // Speichern.
+      const fullSignalRange = this.ioDevice.configuration.full_signal_range ?? {};
+      const outputNames = model.analogOutputs.map((output) => output.name);
+      outputNames
+        .filter((name) => !(name in fullSignalRange))
+        .forEach((name) => this.updateConfiguration(false, `configuration.full_signal_range.${name}`));
+      Object.keys(fullSignalRange)
+        .filter((name) => !outputNames.includes(name))
+        .forEach((name) => this.updateConfiguration(undefined, `configuration.full_signal_range.${name}`));
     },
     signal(output) {
       return SIGNALS[output.signal];

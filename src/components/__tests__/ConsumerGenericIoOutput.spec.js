@@ -158,6 +158,14 @@ describe("consumers/generic/io_output/consumer.vue", () => {
     expect(alerts(mountConsumer({ io_device: 1, output_type: "digital", output: "AO1" }), "danger")).toHaveLength(1);
   });
 
+  it("shows the missing output even if no I/O device with outputs is left", () => {
+    const wrapper = mountConsumer({ io_device: 1, output_type: "analog", output: "AO1" }, undefined, {});
+    expect(alerts(wrapper, "warning")).toHaveLength(1);
+    expect(alerts(wrapper, "warning")[0].text()).toContain("kein I/O-Gerät mit Ausgängen");
+    expect(alerts(wrapper, "danger")).toHaveLength(1);
+    expect(alerts(wrapper, "danger")[0].text()).toContain('"AO1"');
+  });
+
   it("emits I/O device, type and name when an output is selected", () => {
     const wrapper = mountConsumer({});
     wrapper.findComponent(SelectInputStub).vm.$emit("update:modelValue", "3/digital/DO2");
