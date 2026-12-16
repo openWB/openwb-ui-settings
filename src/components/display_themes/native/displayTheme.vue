@@ -66,7 +66,7 @@
           class: 'btn-outline-success',
         },
       ]"
-      @update:model-value="toggleView('energy_flow')"
+      @update:model-value="toggleView('energy-flow')"
     />
     <openwb-base-button-group-input
       title="Energieverlauf anzeigen"
@@ -83,7 +83,7 @@
           class: 'btn-outline-success',
         },
       ]"
-      @update:model-value="toggleView('energy_graph')"
+      @update:model-value="toggleView('energy-graph')"
     />
     <openwb-base-button-group-input
       title="PV-Leistung / Preis anzeigen"
@@ -117,7 +117,7 @@
           class: 'btn-outline-success',
         },
       ]"
-      @update:model-value="toggleView('charge_points')"
+      @update:model-value="toggleView('charge-points')"
     />
     <openwb-base-button-group-input
       v-if="displayTheme.configuration.enable_charge_points_view == true"
@@ -315,13 +315,13 @@
 import DisplayThemeConfigMixin from "../DisplayThemeConfigMixin.vue";
 
 const availableViews = [
-  { value: "dashboard", text: "Übersicht" },
-  { value: "energy-flow", text: "Energiefluss" },
-  { value: "charge-points", text: "Ladepunkte" },
-  { value: "consumers", text: "Verbraucher" },
-  { value: "batteries", text: "Speicher" },
-  { value: "energy-graph", text: "Energieverlauf" },
-  { value: "pv_power_price", text: "PV-Leistung / Preis" },
+  { value: "dashboard", text: "Übersicht", setting: "enable_dashboard_view" },
+  { value: "energy-flow", text: "Energiefluss", setting: "enable_energy_flow_view" },
+  { value: "charge-points", text: "Ladepunkte", setting: "enable_charge_points_view" },
+  { value: "consumers", text: "Verbraucher", setting: "enable_consumers_view" },
+  { value: "batteries", text: "Speicher", setting: "enable_batteries_view" },
+  { value: "energy-graph", text: "Energieverlauf", setting: "enable_energy_graph_view" },
+  { value: "pv_power_price", text: "PV-Leistung / Preis", setting: "enable_pv_power_price_view" },
 ];
 
 export default {
@@ -329,9 +329,7 @@ export default {
   mixins: [DisplayThemeConfigMixin],
   computed: {
     enabledViews() {
-      return availableViews.filter(
-        (view) => this.displayTheme.configuration[`enable_${view.value.replace("-", "_")}_view`],
-      );
+      return availableViews.filter((view) => this.displayTheme.configuration[view.setting]);
     },
   },
   methods: {
@@ -339,10 +337,8 @@ export default {
       if (this.displayTheme.configuration.default_view === view) {
         this.updateConfiguration(undefined, "configuration.default_view");
       }
-      this.updateConfiguration(
-        !this.displayTheme.configuration[`enable_${view}_view`],
-        `configuration.enable_${view}_view`,
-      );
+      const setting = availableViews.find((entry) => entry.value === view).setting;
+      this.updateConfiguration(!this.displayTheme.configuration[setting], `configuration.${setting}`);
     },
   },
 };
