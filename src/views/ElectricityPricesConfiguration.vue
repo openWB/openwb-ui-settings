@@ -153,19 +153,16 @@
           <openwb-base-alert subtype="info">
             <p>
               Wenn sowohl ein Stromtarif als auch Netzentgelte konfiguriert sind, werden beide zum Gesamt-Strompreis
-              verrechnet:
+              verrechnet. Ob der Strompreis bereits ein Netzentgelt enthält, wird in den Einstellungen des Anbieters
+              festgelegt.
             </p>
-            <ul>
-              <li>Der Standardpreis der Netzentgelte ist im Stromtarif enthalten.</li>
-              <li>
-                Die Differenz zwischen dem Standardpreis der Netzentgelte und den aktuellen Netzentgelten wird zum
-                Strompreis addiert.
-              </li>
+            <p>
+              Beispiel: Strompreis 20 ct/kWh, Standardpreis der Netzentgelte 10 ct/kWh, aktuelles Netzentgelt 5 ct/kWh.
+            </p>
+            <ul class="mb-0">
+              <li><strong>Im Strompreis enthalten:</strong> 20 + (5 - 10) = 15 ct/kWh</li>
+              <li><strong>Nicht enthalten:</strong> 20 + 5 = 25 ct/kWh</li>
             </ul>
-            <p class="mb-0">
-              Beispiel: Standardpreis der Netzentgelte 10 ct/kWh, aktueller Preis 5 ct/kWh, Strompreis 20 ct/kWh. Der
-              Gesamt-Strompreis ist 20 + (5 - 10) = 15 ct/kWh.
-            </p>
           </openwb-base-alert>
           <openwb-base-select-input
             class="mb-2"
