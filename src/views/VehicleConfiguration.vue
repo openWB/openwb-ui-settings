@@ -145,6 +145,36 @@
               :model-value="$store.state.mqtt['openWB/vehicle/' + vehicleId + '/charge_template']"
               @update:model-value="updateState('openWB/vehicle/' + vehicleId + '/charge_template', $event)"
             />
+            <openwb-base-button-group-input
+              v-if="$store.state.mqtt['openWB/optional/ocpp/config']?.active === true"
+              title="Nur lokal laden (ohne OCPP-Abrechnung)"
+              :buttons="[
+                { buttonValue: false, text: 'Nein', class: 'btn-outline-danger' },
+                { buttonValue: true, text: 'Ja', class: 'btn-outline-success' },
+              ]"
+              :model-value="
+                vehicleId === 0
+                  ? false
+                  : ($store.state.mqtt['openWB/vehicle/' + vehicleId + '/charge_without_ocpp'] ?? false)
+              "
+              :disabled="vehicleId === 0"
+              @update:model-value="updateState('openWB/vehicle/' + vehicleId + '/charge_without_ocpp', $event)"
+            >
+              <template
+                v-if="vehicleId === 0"
+                #help
+              >
+                Das Standard-Fahrzeug benötigt an OCPP-Ladepunkten immer eine OCPP-Freigabe und kann nicht auf „Nur
+                lokal laden“ umgestellt werden.
+              </template>
+              <template
+                v-else
+                #help
+              >
+                Mit dieser Einstellung werden Ladevorgänge für dieses Fahrzeugprofil nur im lokalen Ladeprotokoll
+                erfasst. Eine Abrechnung über OCPP erfolgt nicht.
+              </template>
+            </openwb-base-button-group-input>
             <hr />
             <div v-if="!installAssistantActive">
               <openwb-base-heading> Fahrzeugzuordnung per ID-Tags </openwb-base-heading>
@@ -1455,6 +1485,7 @@ export default {
         { topic: "openWB/general/extern", writeable: false },
         { topic: "openWB/optional/dc_charging", writeable: false },
         { topic: "openWB/optional/ep/controllable", writeable: false },
+        { topic: "openWB/optional/ocpp/config", writeable: false },
         { topic: "openWB/optional/rfid/active", writeable: false },
         { topic: "openWB/system/configurable/soc_modules", writeable: false },
         { topic: "openWB/vehicle/+/charge_template", writeable: true },
@@ -1462,6 +1493,7 @@ export default {
         { topic: "openWB/vehicle/+/ev_template", writeable: true },
         { topic: "openWB/vehicle/+/info", writeable: true },
         { topic: "openWB/vehicle/+/name", writeable: true },
+        { topic: "openWB/vehicle/+/charge_without_ocpp", writeable: true },
         { topic: "openWB/vehicle/+/soc_module/config", writeable: true },
         { topic: "openWB/vehicle/+/soc_module/general_config", writeable: true },
         { topic: "openWB/vehicle/+/tag_id", writeable: true },
