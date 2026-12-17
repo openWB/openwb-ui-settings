@@ -60,8 +60,7 @@
           <openwb-base-heading> Vorhandene Zählermodule </openwb-base-heading>
           <openwb-base-alert subtype="info">
             Das Lastmanagement berücksichtigt bei allen Zählern die maximalen Phasenströme. Zusätzlich gilt die
-            eingestellte maximale Leistung für Bezug und Einspeisung. Bei einem Zwischenzähler deaktiviert 0 kW die
-            zusätzliche Leistungsgrenze.<br />
+            eingestellte maximale Leistung für Bezug und Einspeisung.<br />
             Wenn ein Zähler nicht auslesbar ist, wird weiterhin versucht, diesen auszulesen und nach 60s die angenommene
             Leistung im Fehlerfall verwendet, die unten für jeden Zähler eingestellt wird, um eine Überlast zu
             vermeiden. Die angenommene Leistung wird gleichmäßig auf die Phasen verteilt.<br />
@@ -103,18 +102,18 @@
             <openwb-base-number-input
               v-else
               title="Maximale Leistung"
-              :min="0"
+              :min="1"
               :step="0.1"
               required
               unit="kW"
-              :model-value="($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_power_limit'] ?? 0) / 1000"
+              :model-value="($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_total_power'] ?? 0) / 1000"
               @update:model-value="
-                updateState('openWB/counter/' + counter.id + '/config/max_power_limit', Math.round($event * 1000))
+                updateState('openWB/counter/' + counter.id + '/config/max_total_power', Math.round($event * 1000))
               "
             >
               <template #help>
-                Begrenzt Bezug und Einspeisung an diesem Zwischenzähler auf denselben Leistungswert. Die Grenzwerte pro
-                Phase gelten weiterhin. Bei 0 kW ist die zusätzliche Leistungsgrenze deaktiviert.
+                Begrenzt Bezug und Einspeisung an diesem Zwischenzähler und dient als Referenz für die
+                Plausibilitätsprüfung der Messwerte. Zusätzlich gelten die Stromgrenzen pro Phase.
               </template>
             </openwb-base-number-input>
             <openwb-base-number-input
@@ -394,7 +393,6 @@ export default {
         { topic: "openWB/consumer/+/module", writeable: false },
         { topic: "openWB/counter/+/config/is_home_consumption_counter", writeable: true },
         { topic: "openWB/counter/+/config/max_currents", writeable: true },
-        { topic: "openWB/counter/+/config/max_power_limit", writeable: true },
         { topic: "openWB/counter/+/config/max_power_errorcase", writeable: true },
         { topic: "openWB/counter/+/config/max_total_power", writeable: true },
         { topic: "openWB/counter/config/consider_less_charging", writeable: true },
