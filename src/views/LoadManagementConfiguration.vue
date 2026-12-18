@@ -59,8 +59,8 @@
           </openwb-base-button-group-input>
           <openwb-base-heading> Vorhandene Zählermodule </openwb-base-heading>
           <openwb-base-alert subtype="info">
-            Die maximale Leistung wird nur für den EVU-Zähler berücksichtigt. Bei Zwischenzählern begrenzt das
-            Lastmanagement rein anhand der maximalen Phasenströme.<br />
+            Das Lastmanagement berücksichtigt bei allen Zählern die maximalen Phasenströme. Zusätzlich gilt die
+            eingestellte maximale Leistung für Bezug und Einspeisung.<br />
             Wenn ein Zähler nicht auslesbar ist, wird weiterhin versucht, diesen auszulesen und nach 60s die angenommene
             Leistung im Fehlerfall verwendet, die unten für jeden Zähler eingestellt wird, um eine Überlast zu
             vermeiden. Die angenommene Leistung wird gleichmäßig auf die Phasen verteilt.<br />
@@ -86,18 +86,20 @@
               {{ counter.name }}
             </template>
             <openwb-base-number-input
-              v-if="counter.id == gridCounterId"
               title="Maximale Leistung"
               :min="1"
               :step="0.1"
               required
               unit="kW"
-              :model-value="$store.state.mqtt['openWB/counter/' + counter.id + '/config/max_total_power'] / 1000"
+              :model-value="($store.state.mqtt['openWB/counter/' + counter.id + '/config/max_total_power'] ?? 0) / 1000"
               @update:model-value="
-                updateState('openWB/counter/' + counter.id + '/config/max_total_power', $event * 1000)
+                updateState('openWB/counter/' + counter.id + '/config/max_total_power', Math.round($event * 1000))
               "
             >
-              <template #help> Maximal zulässige Leistung für diesen (Zwischen-)Zähler. </template>
+              <template #help>
+                Begrenzt Bezug und Einspeisung an diesem Zähler und dient als Referenz für die Plausibilitätsprüfung der
+                Messwerte. Zusätzlich gelten die Stromgrenzen pro Phase.
+              </template>
             </openwb-base-number-input>
             <openwb-base-number-input
               title="Maximaler Strom L1"
@@ -428,11 +430,6 @@ export default {
         }
         return a.text > b.text ? 1 : -1;
       });
-    },
-    gridCounterId() {
-      const hierarchy = this.$store.state.mqtt["openWB/counter/get/hierarchy"];
-      if (!Array.isArray(hierarchy) || hierarchy.length === 0) return undefined;
-      return hierarchy[0]?.id;
     },
     inverterConfigs: {
       get() {
