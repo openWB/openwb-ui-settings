@@ -86,21 +86,6 @@
               {{ counter.name }}
             </template>
             <openwb-base-number-input
-              v-if="counter.id == gridCounterId"
-              title="Maximale Leistung"
-              :min="1"
-              :step="0.1"
-              required
-              unit="kW"
-              :model-value="$store.state.mqtt['openWB/counter/' + counter.id + '/config/max_total_power'] / 1000"
-              @update:model-value="
-                updateState('openWB/counter/' + counter.id + '/config/max_total_power', $event * 1000)
-              "
-            >
-              <template #help> Maximal zulässige Leistung für den EVU-Zähler. </template>
-            </openwb-base-number-input>
-            <openwb-base-number-input
-              v-else
               title="Maximale Leistung"
               :min="1"
               :step="0.1"
@@ -112,8 +97,8 @@
               "
             >
               <template #help>
-                Begrenzt Bezug und Einspeisung an diesem Zwischenzähler und dient als Referenz für die
-                Plausibilitätsprüfung der Messwerte. Zusätzlich gelten die Stromgrenzen pro Phase.
+                Begrenzt Bezug und Einspeisung an diesem Zähler und dient als Referenz für die Plausibilitätsprüfung der
+                Messwerte. Zusätzlich gelten die Stromgrenzen pro Phase.
               </template>
             </openwb-base-number-input>
             <openwb-base-number-input
@@ -445,11 +430,6 @@ export default {
         }
         return a.text > b.text ? 1 : -1;
       });
-    },
-    gridCounterId() {
-      const hierarchy = this.$store.state.mqtt["openWB/counter/get/hierarchy"];
-      if (!Array.isArray(hierarchy) || hierarchy.length === 0) return undefined;
-      return hierarchy[0]?.id;
     },
     inverterConfigs: {
       get() {
