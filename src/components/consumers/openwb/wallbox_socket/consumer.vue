@@ -11,9 +11,9 @@
     >
       <template #help>
         Den Ladepunkt der openWB auswählen, an der sich die Wallbox-Steckdose befindet. IP-Adresse und Typ werden aus
-        dessen Konfiguration übernommen. Die passende Schnittstelle für Series oder Pro wird automatisch gewählt. Bei
-        einer Series muss die Wallbox-Steckdose nur auf der Primary konfiguriert werden. In der Secondary wird diese
-        automatisch erkannt.
+        dessen Konfiguration übernommen. Die passende Schnittstelle für Series, Pro oder Pro+ wird automatisch gewählt.
+        Bei einer Series oder Pro+ muss die Wallbox-Steckdose nur auf der Primary konfiguriert werden. In der Secondary
+        wird diese automatisch erkannt.
       </template>
     </openwb-base-select-input>
   </div>
@@ -34,7 +34,8 @@ export default {
           match &&
           (chargepoint?.type === "external_openwb" ||
             chargepoint?.type === "openwb_pro" ||
-            (chargepoint?.type === "internal_openwb" && chargepoint.configuration?.mode === "series"))
+            (chargepoint?.type === "internal_openwb" &&
+              ["series", "pro_plus"].includes(chargepoint.configuration?.mode)))
         ) {
           const id = Number(match[1]);
           options.push({ value: id, text: chargepoint.name ?? `Ladepunkt ${id}` });
