@@ -63,8 +63,8 @@
       @update:model-value="updateConfiguration($event, 'configuration.net')"
     >
       <template #help>
-        Alle Preise netto eingeben: Aufschlag, Börsenpreisobergrenze und Netzentgelte. Bei brutto rechnet openWB die
-        Mehrwertsteuer auf den Gesamtpreis.
+        Aufschlag und Börsenpreisobergrenze netto eingeben. Bei brutto rechnet openWB die Mehrwertsteuer auf.
+        Netzentgelte haben eine eigene Angabe bei den Netzentgelten.
       </template>
     </openwb-base-button-group-input>
 

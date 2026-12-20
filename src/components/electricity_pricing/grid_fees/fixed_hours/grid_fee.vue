@@ -3,8 +3,7 @@
     <openwb-base-alert subtype="info">
       Konfiguriert zeitabhängige Netzentgelte, z. B. Hoch- und Niedertarif (HT/NT) oder §14a EnWG Modul 3. Der
       Standardpreis gilt, wenn kein Tarif aktiv ist. Weitere Zeiten (z. B. HT, NT) darunter als Tarif mit Preis,
-      Wochentagen und Uhrzeiten anlegen. Netzentgelte netto eingeben, die Mehrwertsteuer rechnet openWB bei Anzeige
-      brutto im Stromtarif auf.
+      Wochentagen und Uhrzeiten anlegen. Netzentgelte netto eingeben.
     </openwb-base-alert>
     <openwb-base-button-group-input
       title="Netzentgelt im Strompreis enthalten"
@@ -40,6 +39,29 @@
         Netzentgelt eintragen, z. B. bei Modul 3 den Standardtarif (ST).
       </template>
     </openwb-base-number-input>
+    <openwb-base-button-group-input
+      title="Preise anzeigen"
+      :buttons="[
+        { buttonValue: true, text: 'Netto' },
+        { buttonValue: false, text: 'Brutto' },
+      ]"
+      :model-value="value.configuration.net ?? true"
+      @update:model-value="updateConfiguration($event, 'configuration.net')"
+    >
+      <template #help>
+        Bei brutto rechnet openWB die Mehrwertsteuer auf die Netzentgelte. Wie beim Stromtarif wählen.
+      </template>
+    </openwb-base-button-group-input>
+    <openwb-base-number-input
+      v-if="value.configuration.net === false"
+      title="Mehrwertsteuer"
+      unit="%"
+      :min="0"
+      :max="50"
+      :step="0.01"
+      :model-value="value.configuration.tax ?? 19"
+      @update:model-value="updateConfiguration($event, 'configuration.tax')"
+    />
     <hr />
     <openwb-base-heading>
       Tarife
