@@ -16,51 +16,6 @@
       :model-value="flexibleTariff.configuration.country"
       @update:model-value="updateConfiguration($event, 'configuration.country')"
     />
-    <openwb-base-button-group-input
-      v-if="flexibleTariff.configuration.country === 'DE-LU'"
-      title="Aufschlag eingeben als"
-      :buttons="[
-        { buttonValue: false, text: 'Gesamtwert' },
-        { buttonValue: true, text: 'Einzelwerte' },
-      ]"
-      :model-value="flexibleTariff.configuration.surcharge_itemized ?? false"
-      @update:model-value="updateItemized($event)"
-    >
-      <template #help>
-        Einzelwerte: Die Zeilen des Preisblatts eintragen, openWB bildet daraus den Aufschlag.
-      </template>
-    </openwb-base-button-group-input>
-    <template v-if="itemized">
-      <openwb-base-alert
-        v-if="gridFeeIncluded"
-        subtype="warning"
-      >
-        Bei den Netzentgelten „Netzentgelt im Strompreis enthalten“ auf „Nein“ stellen: Der Aufschlag aus Einzelwerten
-        enthält kein Netzentgelt, das Netzentgelt-Modul rechnet es vollständig.
-      </openwb-base-alert>
-      <template
-        v-for="(item, index) in surchargeItems"
-        :key="item.name"
-      >
-        <openwb-base-number-input
-          :title="`${item.name} (netto)`"
-          :min="0"
-          :step="0.001"
-          :precision="3"
-          unit="ct/kWh"
-          :readonly="isGridFeeFromModule(item)"
-          :model-value="parseFloat((itemPrice(item) * 100000).toFixed(4))"
-          @update:model-value="updateItem(index, $event / 100000)"
-        >
-          <template
-            v-if="isGridFeeFromModule(item)"
-            #help
-          >
-            Nur zur Information: Standardpreis aus dem Netzentgelt-Modul, die Netzentgelte rechnet das Modul.
-          </template>
-        </openwb-base-number-input>
-      </template>
-    </template>
     <openwb-base-number-input
       title="Aufschlag zum Börsenstrompreis (netto)"
       :min="0"
@@ -68,7 +23,6 @@
       :precision="3"
       required
       unit="ct/kWh"
-      :readonly="itemized"
       :model-value="parseFloat((flexibleTariff.configuration.surcharge * 100000).toFixed(4))"
       @update:model-value="updateConfiguration($event / 100000, 'configuration.surcharge')"
     >
@@ -79,6 +33,11 @@
         somit die Preisschwankungen an der Börse optimal ausgenutzt werden.
       </template>
     </openwb-base-number-input>
+    <openwb-surcharge-calculator
+      v-if="flexibleTariff.configuration.country === 'DE-LU'"
+      :saved-items="flexibleTariff.configuration.surcharge_items"
+      @apply="applySurcharge"
+    />
 
     <openwb-base-number-input
       title="Börsenpreisobergrenze (netto, optional)"
@@ -131,71 +90,16 @@
 
 <script>
 import FlexibleTariffConfigMixin from "../FlexibleTariffConfigMixin.vue";
-
-const GRID_FEE_ITEM = "Netzentgelt (Arbeitspreis)";
-const DEFAULT_SURCHARGE_ITEMS = [
-  "Stromsteuer",
-  "KWKG-Umlage",
-  "Umlage § 19 StromNEV",
-  "Offshore-Netzumlage",
-  "Konzessionsabgabe",
-  GRID_FEE_ITEM,
-  "Beschaffung und Vertrieb",
-].map((name) => ({ name, price: 0 }));
+import OpenwbSurchargeCalculator from "../../SurchargeCalculator.vue";
 
 export default {
   name: "FlexibleTariffEnergyCharts",
+  components: { OpenwbSurchargeCalculator },
   mixins: [FlexibleTariffConfigMixin],
-  computed: {
-    itemized() {
-      return (
-        this.flexibleTariff.configuration.surcharge_itemized === true &&
-        this.flexibleTariff.configuration.country === "DE-LU"
-      );
-    },
-    surchargeItems() {
-      const items = this.flexibleTariff.configuration.surcharge_items;
-      return items?.length ? items : DEFAULT_SURCHARGE_ITEMS;
-    },
-    gridFee() {
-      return this.$store.state.mqtt["openWB/optional/ep/grid_fee/provider"];
-    },
-    gridFeeIncluded() {
-      return !!this.gridFee?.type && this.gridFee.configuration?.included_in_tariff !== false;
-    },
-    itemizedSum() {
-      const sum = this.surchargeItems
-        .filter((item) => !this.isGridFeeFromModule(item))
-        .reduce((total, item) => total + item.price, 0);
-      return parseFloat(sum.toFixed(8));
-    },
-  },
-  watch: {
-    itemizedSum(sum) {
-      if (this.itemized) {
-        this.updateConfiguration(sum, "configuration.surcharge");
-      }
-    },
-  },
   methods: {
-    isGridFeeFromModule(item) {
-      return item.name === GRID_FEE_ITEM && !!this.gridFee?.type;
-    },
-    itemPrice(item) {
-      return this.isGridFeeFromModule(item) ? (this.gridFee.configuration?.default_price ?? 0) : item.price;
-    },
-    updateItemized(itemized) {
-      this.updateConfiguration(itemized, "configuration.surcharge_itemized");
-      if (itemized && this.flexibleTariff.configuration.surcharge_items?.length) {
-        this.updateConfiguration(this.itemizedSum, "configuration.surcharge");
-      } else if (itemized) {
-        // bisheriger Aufschlag bleibt, bis Einzelwerte eingetragen sind
-        this.updateConfiguration(this.surchargeItems, "configuration.surcharge_items");
-      }
-    },
-    updateItem(index, price) {
-      const items = this.surchargeItems.map((item, i) => (i === index ? { ...item, price } : item));
+    applySurcharge(surcharge, items) {
       this.updateConfiguration(items, "configuration.surcharge_items");
+      this.updateConfiguration(surcharge, "configuration.surcharge");
     },
   },
 };
