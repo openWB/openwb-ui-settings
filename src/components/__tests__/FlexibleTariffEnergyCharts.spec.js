@@ -37,13 +37,27 @@ describe("flexible_tariffs/energycharts/flexible_tariff.vue", () => {
     expect(wrapper.vm.itemized).toBe(false);
   });
 
-  it("stores the items and their sum when switching to itemized", () => {
+  it("uses the sum of saved items when switching to itemized", () => {
     const wrapper = mountTariff({ surcharge: 0.0001, surcharge_items: items });
     wrapper.vm.updateItemized(true);
     expect(wrapper.emitted("update:configuration")).toEqual([
       [{ value: true, object: "configuration.surcharge_itemized" }],
-      [{ value: items, object: "configuration.surcharge_items" }],
       [{ value: 0.0001087, object: "configuration.surcharge" }],
     ]);
+  });
+
+  it("keeps the existing surcharge when switching to itemized for the first time", () => {
+    const wrapper = mountTariff({ surcharge: 0.0001 });
+    wrapper.vm.updateItemized(true);
+    const emitted = wrapper.emitted("update:configuration").map(([event]) => event.object);
+    expect(emitted).toEqual(["configuration.surcharge_itemized", "configuration.surcharge_items"]);
+  });
+
+  it("warns if the grid fee is set as included in the tariff", () => {
+    const included = { type: "fixed_hours", configuration: { default_price: 0.0000696 } };
+    const notIncluded = { type: "fixed_hours", configuration: { default_price: 0.0000696, included_in_tariff: false } };
+    expect(mountTariff({ surcharge_itemized: true }, included).vm.gridFeeIncluded).toBe(true);
+    expect(mountTariff({ surcharge_itemized: true }, notIncluded).vm.gridFeeIncluded).toBe(false);
+    expect(mountTariff({ surcharge_itemized: true }).vm.gridFeeIncluded).toBe(false);
   });
 });

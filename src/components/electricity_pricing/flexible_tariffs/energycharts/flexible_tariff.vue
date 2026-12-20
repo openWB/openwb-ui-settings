@@ -31,6 +31,13 @@
       </template>
     </openwb-base-button-group-input>
     <template v-if="itemized">
+      <openwb-base-alert
+        v-if="gridFeeIncluded"
+        subtype="warning"
+      >
+        Bei den Netzentgelten „Netzentgelt im Strompreis enthalten“ auf „Nein“ stellen: Der Aufschlag aus Einzelwerten
+        enthält kein Netzentgelt, das Netzentgelt-Modul rechnet es vollständig.
+      </openwb-base-alert>
       <template
         v-for="(item, index) in surchargeItems"
         :key="item.name"
@@ -153,6 +160,9 @@ export default {
     gridFee() {
       return this.$store.state.mqtt["openWB/optional/ep/grid_fee/provider"];
     },
+    gridFeeIncluded() {
+      return !!this.gridFee?.type && this.gridFee.configuration?.included_in_tariff !== false;
+    },
     itemizedSum() {
       const sum = this.surchargeItems
         .filter((item) => !this.isGridFeeFromModule(item))
@@ -176,9 +186,11 @@ export default {
     },
     updateItemized(itemized) {
       this.updateConfiguration(itemized, "configuration.surcharge_itemized");
-      if (itemized) {
-        this.updateConfiguration(this.surchargeItems, "configuration.surcharge_items");
+      if (itemized && this.flexibleTariff.configuration.surcharge_items?.length) {
         this.updateConfiguration(this.itemizedSum, "configuration.surcharge");
+      } else if (itemized) {
+        // bisheriger Aufschlag bleibt, bis Einzelwerte eingetragen sind
+        this.updateConfiguration(this.surchargeItems, "configuration.surcharge_items");
       }
     },
     updateItem(index, price) {
