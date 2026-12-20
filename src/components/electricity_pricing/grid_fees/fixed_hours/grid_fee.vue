@@ -6,6 +6,7 @@
       B. HT) mit Preis, Wochentagen und Uhrzeiten an.
     </openwb-base-alert>
     <openwb-base-button-group-input
+      v-if="!itemizedSurcharge"
       title="Netzentgelt im Strompreis enthalten"
       :buttons="[
         { buttonValue: true, text: 'Ja' },
@@ -83,6 +84,10 @@ export default {
   },
   mixins: [GridFeeConfigMixin],
   computed: {
+    itemizedSurcharge() {
+      const tariff = this.$store.state.mqtt["openWB/optional/ep/flexible_tariff/provider"];
+      return tariff?.configuration?.surcharge_itemized === true;
+    },
     value: {
       get() {
         return this.gridFee;
@@ -91,6 +96,17 @@ export default {
         console.log("set", newValue);
         this.updateConfiguration(newValue);
       },
+    },
+  },
+  watch: {
+    itemizedSurcharge: {
+      // Bei Einzelwerten enthält der Aufschlag kein Netzentgelt.
+      handler(itemized) {
+        if (itemized && this.value.configuration.included_in_tariff !== false) {
+          this.updateConfiguration(false, "configuration.included_in_tariff");
+        }
+      },
+      immediate: true,
     },
   },
   methods: {
