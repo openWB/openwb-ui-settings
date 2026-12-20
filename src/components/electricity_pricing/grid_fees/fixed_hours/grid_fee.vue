@@ -86,7 +86,7 @@ export default {
   computed: {
     itemizedSurcharge() {
       const tariff = this.$store.state.mqtt["openWB/optional/ep/flexible_tariff/provider"];
-      return tariff?.configuration?.surcharge_itemized === true;
+      return tariff?.configuration?.surcharge_itemized === true && tariff.configuration.country === "DE-LU";
     },
     value: {
       get() {

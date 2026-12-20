@@ -10,21 +10,31 @@ const items = [
 
 function mountTariff(configuration, gridFee = { type: null }) {
   return shallowMount(FlexibleTariffEnergyCharts, {
-    props: { flexibleTariff: { type: "energycharts", configuration: { surcharge: 0, net: true, ...configuration } } },
+    props: {
+      flexibleTariff: {
+        type: "energycharts",
+        configuration: { country: "DE-LU", surcharge: 0, net: true, ...configuration },
+      },
+    },
     global: { mocks: { $store: { state: { mqtt: { "openWB/optional/ep/grid_fee/provider": gridFee } } } } },
   });
 }
 
 describe("flexible_tariffs/energycharts/flexible_tariff.vue", () => {
   it("sums all items without grid fee module", () => {
-    expect(mountTariff({ surcharge_itemized: true, surcharge_items: items }).vm.itemizedSum).toBeCloseTo(0.0001087);
+    expect(mountTariff({ surcharge_itemized: true, surcharge_items: items }).vm.itemizedSum).toBeCloseTo(0.0001087, 10);
   });
 
   it("leaves the grid fee to the grid fee module", () => {
-    const gridFee = { type: "fixed_hours", configuration: { default_price: 0.0000672 } };
+    const gridFee = { type: "fixed_hours", configuration: { default_price: 0.0000696 } };
     const wrapper = mountTariff({ surcharge_itemized: true, surcharge_items: items }, gridFee);
-    expect(wrapper.vm.itemizedSum).toBeCloseTo(0.0000415);
-    expect(wrapper.vm.itemPrice(items[1])).toBe(0.0000672);
+    expect(wrapper.vm.itemizedSum).toBeCloseTo(0.0000415, 10);
+    expect(wrapper.vm.itemPrice(items[1])).toBe(0.0000696);
+  });
+
+  it("offers itemized entry only for Germany", () => {
+    const wrapper = mountTariff({ country: "AT", surcharge_itemized: true, surcharge_items: items });
+    expect(wrapper.vm.itemized).toBe(false);
   });
 
   it("stores the items and their sum when switching to itemized", () => {

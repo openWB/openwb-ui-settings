@@ -17,6 +17,7 @@
       @update:model-value="updateConfiguration($event, 'configuration.country')"
     />
     <openwb-base-button-group-input
+      v-if="flexibleTariff.configuration.country === 'DE-LU'"
       title="Aufschlag eingeben als"
       :buttons="[
         { buttonValue: false, text: 'Gesamtwert' },
@@ -29,7 +30,7 @@
         Einzelwerte: Die Zeilen des Preisblatts eintragen, openWB bildet daraus den Aufschlag.
       </template>
     </openwb-base-button-group-input>
-    <template v-if="flexibleTariff.configuration.surcharge_itemized">
+    <template v-if="itemized">
       <template
         v-for="(item, index) in surchargeItems"
         :key="item.name"
@@ -60,7 +61,7 @@
       :precision="3"
       required
       unit="ct/kWh"
-      :readonly="flexibleTariff.configuration.surcharge_itemized"
+      :readonly="itemized"
       :model-value="parseFloat((flexibleTariff.configuration.surcharge * 100000).toFixed(4))"
       @update:model-value="updateConfiguration($event / 100000, 'configuration.surcharge')"
     >
@@ -139,6 +140,12 @@ export default {
   name: "FlexibleTariffEnergyCharts",
   mixins: [FlexibleTariffConfigMixin],
   computed: {
+    itemized() {
+      return (
+        this.flexibleTariff.configuration.surcharge_itemized === true &&
+        this.flexibleTariff.configuration.country === "DE-LU"
+      );
+    },
     surchargeItems() {
       const items = this.flexibleTariff.configuration.surcharge_items;
       return items?.length ? items : DEFAULT_SURCHARGE_ITEMS;
@@ -155,7 +162,7 @@ export default {
   },
   watch: {
     itemizedSum(sum) {
-      if (this.flexibleTariff.configuration.surcharge_itemized) {
+      if (this.itemized) {
         this.updateConfiguration(sum, "configuration.surcharge");
       }
     },
