@@ -23,13 +23,11 @@
     "@vueuse/core": "^15.1.0",
     "axios": "^1.22.0",
     "bootstrap": "^4.6.2",
-    "browserify": "^17.0.1",
     "buffer": "^6.0.3",
     "chart.js": "^4.6.3",
     "chartjs-adapter-luxon": "^1.3.1",
     "chartjs-plugin-zoom": "^3.0.2",
     "core-js": "^3.52.0",
-    "crypto-browserify": "^3.12.1",
     "hammerjs": "^2.0.10",
     "jquery": "^3.8.0",
     "lodash": "^4.18.1",
@@ -70,6 +68,10 @@
     "vite": "^8.4.5",
     "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.20"
   },
   "allowScripts": {
     "core-js@3.52.0": true
