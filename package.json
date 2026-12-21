@@ -67,7 +67,6 @@
     "postcss-preset-env": "^11.6.3",
     "prettier": "^3.10.3",
     "vite": "^8.4.5",
-    "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "^5.1.2"
   },
   "overrides": {
