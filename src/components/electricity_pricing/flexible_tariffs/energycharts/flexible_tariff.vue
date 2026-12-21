@@ -36,6 +36,7 @@
     <openwb-surcharge-calculator
       v-if="flexibleTariff.configuration.country === 'DE-LU'"
       :saved-items="flexibleTariff.configuration.surcharge_items"
+      :grid-fee-included="gridFeeIncluded"
       @apply="applySurcharge"
     />
 
@@ -96,6 +97,12 @@ export default {
   name: "FlexibleTariffEnergyCharts",
   components: { OpenwbSurchargeCalculator },
   mixins: [FlexibleTariffConfigMixin],
+  computed: {
+    gridFeeIncluded() {
+      const gridFee = this.$store.state.mqtt["openWB/optional/ep/grid_fee/provider"];
+      return !gridFee?.type || gridFee.configuration?.included_in_tariff !== false;
+    },
+  },
   methods: {
     applySurcharge(surcharge, items) {
       this.updateConfiguration(items, "configuration.surcharge_items");

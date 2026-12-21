@@ -15,7 +15,7 @@
         kannst den Aufschlag danach übernehmen oder oben direkt einen eigenen Wert eintragen.
       </openwb-base-alert>
       <openwb-base-number-input
-        v-for="item in items"
+        v-for="item in visibleItems"
         :key="item.name"
         v-model="item.ct"
         :title="item.name"
@@ -23,15 +23,7 @@
         :min="0"
         step="any"
         :precision="3"
-      >
-        <template
-          v-if="item.name === GRID_FEE_ITEM"
-          #help
-        >
-          Nur eintragen, wenn bei den Netzentgelten „Netzentgelt im Strompreis enthalten: Ja“ eingestellt ist oder keine
-          Netzentgelte konfiguriert sind.
-        </template>
-      </openwb-base-number-input>
+      />
       <openwb-base-alert subtype="success">
         Ergebnis: <strong>{{ resultText }}</strong>
       </openwb-base-alert>
@@ -66,11 +58,12 @@ export default {
   props: {
     // gespeicherte Zeilen [{ name, price }], Preise in €/Wh
     savedItems: { type: Array, default: undefined },
+    // Netzentgelt im Strompreis enthalten? Sonst wird die Zeile ausgeblendet und nicht mitgerechnet, ihr Wert bleibt.
+    gridFeeIncluded: { type: Boolean, default: true },
   },
   emits: ["apply"],
   data() {
     return {
-      GRID_FEE_ITEM,
       open: false,
       // Eingaben in ct/kWh, vorbelegt mit den gespeicherten Zeilen
       items: ITEM_NAMES.map((name) => {
@@ -80,9 +73,12 @@ export default {
     };
   },
   computed: {
+    visibleItems() {
+      return this.items.filter((item) => this.gridFeeIncluded || item.name !== GRID_FEE_ITEM);
+    },
     // Summe in ct/kWh
     result() {
-      return parseFloat(this.items.reduce((sum, item) => sum + (item.ct || 0), 0).toFixed(4));
+      return parseFloat(this.visibleItems.reduce((sum, item) => sum + (item.ct || 0), 0).toFixed(4));
     },
     resultText() {
       return `${this.result.toFixed(3)} ct/kWh`;

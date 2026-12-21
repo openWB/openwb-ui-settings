@@ -9,8 +9,9 @@ const savedItems = [
   { name: "Beschaffung und Vertrieb", price: 0.000021 },
 ];
 
-function mountTariff(configuration) {
+function mountTariff(configuration, gridFee) {
   return shallowMount(FlexibleTariffEnergyCharts, {
+    global: { mocks: { $store: { state: { mqtt: { "openWB/optional/ep/grid_fee/provider": gridFee } } } } },
     props: {
       flexibleTariff: {
         type: "energycharts",
@@ -49,6 +50,20 @@ describe("electricity_pricing/SurchargeCalculator.vue", () => {
     expect(calculator.vm.items[0].ct).toBe(2.05);
   });
 
+  it("hides the grid fee and leaves it out of the sum if it is not included in the tariff, keeping its value", async () => {
+    const calculator = shallowMount(OpenwbSurchargeCalculator, { props: { savedItems } });
+    expect(calculator.vm.result).toBe(10.87);
+    await calculator.setProps({ gridFeeIncluded: false });
+    expect(calculator.vm.visibleItems.map((item) => item.name)).not.toContain("Netzentgelt (Arbeitspreis)");
+    expect(calculator.vm.result).toBe(4.15);
+    calculator.vm.apply();
+    const [surcharge, items] = calculator.emitted("apply")[0];
+    expect(surcharge).toBeCloseTo(0.0000415, 10);
+    expect(items.find((item) => item.name === "Netzentgelt (Arbeitspreis)").price).toBeCloseTo(0.0000672, 10);
+    await calculator.setProps({ gridFeeIncluded: true });
+    expect(calculator.vm.result).toBe(10.87);
+  });
+
   it("applies the sum and the items", () => {
     const calculator = shallowMount(OpenwbSurchargeCalculator, { props: { savedItems } });
     calculator.vm.apply();
@@ -71,6 +86,13 @@ describe("flexible_tariffs/energycharts/flexible_tariff.vue", () => {
       [{ value: savedItems, object: "configuration.surcharge_items" }],
       [{ value: 0.0001087, object: "configuration.surcharge" }],
     ]);
+  });
+
+  it("passes whether the grid fee is included in the tariff", () => {
+    const gridFee = (included) => ({ type: "fixed_hours", configuration: { included_in_tariff: included } });
+    expect(mountTariff({}).vm.gridFeeIncluded).toBe(true);
+    expect(mountTariff({}, gridFee(true)).vm.gridFeeIncluded).toBe(true);
+    expect(mountTariff({}, gridFee(false)).vm.gridFeeIncluded).toBe(false);
   });
 
   it("offers the calculator only for Germany", () => {
