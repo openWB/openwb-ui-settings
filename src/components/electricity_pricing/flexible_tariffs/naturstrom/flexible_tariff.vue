@@ -361,9 +361,8 @@ export default {
         return new Uint8Array(hashBuffer);
       }
 
-      const { createHash } = await import("crypto");
-      const hash = createHash("sha256").update(data).digest();
-      return new Uint8Array(hash);
+      const { sha256 } = await import("@noble/hashes/sha2.js");
+      return sha256(data);
     },
 
     async startOAuth() {

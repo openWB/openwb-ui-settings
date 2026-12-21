@@ -19,6 +19,7 @@ export default defineConfig(({ command, mode }) => {
         nodePolyfills({
           // Whether to polyfill `node:` protocol imports.
           protocolImports: true,
+          exclude: ["crypto"],
         }),
       );
       myConfiguration.server = {
@@ -39,6 +40,7 @@ export default defineConfig(({ command, mode }) => {
       nodePolyfills({
         // Whether to polyfill `node:` protocol imports.
         protocolImports: true,
+        exclude: ["crypto"],
       }),
     );
     myConfiguration.build = {
@@ -66,11 +68,6 @@ export default defineConfig(({ command, mode }) => {
               },
               { name: "vendor-mqtt", test: /node_modules[\\/]mqtt[\\/]/, priority: 14 },
               { name: "vendor-sortable", test: /node_modules[\\/](vuedraggable|sortablejs)[\\/]/, priority: 14 },
-              {
-                name: "vendor-crypto",
-                test: /node_modules[\\/](crypto-browserify|elliptic|asn1\.js|bn\.js|diffie-hellman|public-encrypt|create-ecdh|miller-rabin|browserify-[a-z]+|brorand|parse-asn1|evp_bytestokey|pbkdf2|randomfill|des\.js|hmac-drbg)[\\/]/,
-                priority: 13,
-              },
               { name: "vendor", test: /node_modules/, priority: 10 },
             ],
           },
