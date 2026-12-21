@@ -69,7 +69,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import axios from "axios";
-import pako from "pako";
+import { gzip as pako_gzip } from "pako";
 
 library.add(fasFileDownload, fasSpinner, fasClipboard, fasShareNodes, fasCheck);
 
@@ -239,7 +239,7 @@ export default {
     async postToPastebin() {
       try {
         // Compress the log data using gzip
-        const compressedData = pako.gzip(this.logData);
+        const compressedData = pako_gzip(this.logData);
 
         const response = await axios.post("https://bytebin.openwb.de/post", compressedData, {
           headers: {

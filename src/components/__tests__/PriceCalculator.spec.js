@@ -3,7 +3,17 @@ import { shallowMount } from "@vue/test-utils";
 import PriceCalculator from "../electricity_pricing/PriceCalculator.vue";
 
 const mountCalculator = (type, data = {}) => {
-  const wrapper = shallowMount(PriceCalculator, { props: { type } });
+  const wrapper = shallowMount(PriceCalculator, {
+    props: { type },
+    global: {
+      stubs: {
+        "openwb-base-alert": true,
+        "openwb-base-click-button": true,
+        "openwb-base-number-input": true,
+        "openwb-base-setting-element": true,
+      },
+    },
+  });
   Object.assign(wrapper.vm, data);
   return wrapper;
 };
