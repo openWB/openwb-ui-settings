@@ -23,7 +23,7 @@
     </openwb-base-button-group-input>
     <hr />
     <openwb-base-button-group-input
-      title="Aktuellen Strompreis im Energiefluss"
+      title="Aktueller Strompreis im Energiefluss"
       :buttons="[
         {
           buttonValue: false,
