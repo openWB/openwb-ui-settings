@@ -159,9 +159,18 @@ export default {
           this.captchaInput = "";
           this.password = "";
         } else if (data.status === "captcha") {
+          // neues (oder nach Fehleingabe erneuertes) Captcha: alte Eingabe verwerfen
           this.sid = data.sid;
-          this.authStatus = { message: "", error: "", captchaImage: data.image, justConnected: false };
+          this.captchaInput = "";
+          this.authStatus = {
+            message: data.message || "",
+            error: "",
+            captchaImage: data.image,
+            justConnected: false,
+          };
         } else {
+          this.sid = null;
+          this.captchaInput = "";
           this.authStatus = {
             message: "",
             error: data.message || "Unbekannter Fehler.",
