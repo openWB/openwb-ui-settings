@@ -127,6 +127,7 @@ export default {
       captchaInput: "",
       sid: null,
       password: "",
+      busy: false,
     };
   },
   computed: {
@@ -136,6 +137,10 @@ export default {
   },
   methods: {
     async startAuth() {
+      if (this.busy) {
+        return; // eine Anmeldung laeuft bereits (Doppelklick)
+      }
+      this.busy = true;
       this.authStatus = { message: "Anmeldung läuft…", error: "", captchaImage: "", justConnected: false };
       const body = {
         email: this.vehicle.configuration.email,
@@ -158,6 +163,8 @@ export default {
           this.sid = null;
           this.captchaInput = "";
           this.password = "";
+        } else if (data.status === "busy") {
+          this.authStatus = { message: data.message || "", error: "", captchaImage: "", justConnected: false };
         } else if (data.status === "captcha") {
           // neues (oder nach Fehleingabe erneuertes) Captcha: alte Eingabe verwerfen
           this.sid = data.sid;
@@ -180,6 +187,8 @@ export default {
         }
       } catch (e) {
         this.authStatus = { message: "", error: "Netzwerkfehler: " + e, captchaImage: "", justConnected: false };
+      } finally {
+        this.busy = false;
       }
     },
   },

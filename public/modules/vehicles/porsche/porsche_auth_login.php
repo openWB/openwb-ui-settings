@@ -21,6 +21,9 @@ const SCOPE = 'openid profile email offline_access mbb ssodb badge vin dealers c
     . 'pid:user_profile.locale:read';
 const PASSKEY_ENROLLMENT_PATH = '/u/passkey-enrollment';
 const MAX_RESUME_REDIRECTS = 10;
+const TOTAL_TIMEOUT = 60; // Sekunden fuer den gesamten Anmeldevorgang
+
+$deadline = microtime(true) + TOTAL_TIMEOUT;
 
 function out($arr)
 {
@@ -64,14 +67,47 @@ function captcha_image($html)
     return null;
 }
 
+// Loest einen Location-Verweis gegen die aktuelle URL auf (RFC 3986, Abschnitt 5.2).
 function absolute_url($base, $location)
 {
     $location = trim($location);
-    if (preg_match('#^https?://#i', $location)) {
-        return $location;
+    if ($location === '') {
+        return $base;
     }
-    $p = parse_url($base);
-    return $p['scheme'] . '://' . $p['host'] . (strpos($location, '/') === 0 ? '' : '/') . $location;
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $location)) {
+        return $location; // bereits absolut
+    }
+    $b = parse_url($base);
+    $origin = $b['scheme'] . '://' . $b['host'] . (isset($b['port']) ? ':' . $b['port'] : '');
+    $basePath = $b['path'] ?? '/';
+    if (strpos($location, '//') === 0) {
+        return $b['scheme'] . ':' . $location;
+    }
+    if ($location[0] === '?') {
+        return $origin . $basePath . $location;
+    }
+    if ($location[0] === '#') {
+        return $origin . $basePath . (isset($b['query']) ? '?' . $b['query'] : '') . $location;
+    }
+    $cut = strcspn($location, '?#');
+    $path = substr($location, 0, $cut);
+    $rest = substr($location, $cut);
+    if ($path[0] !== '/') {
+        $path = substr($basePath, 0, strrpos($basePath, '/') + 1) . $path;
+    }
+    $segments = [];
+    foreach (explode('/', $path) as $seg) {
+        if ($seg === '..') {
+            if (count($segments) > 1) {
+                array_pop($segments);
+            }
+        } elseif ($seg !== '.') {
+            $segments[] = $seg;
+        }
+    }
+    $last = substr($path, strrpos($path, '/') + 1);
+    $path = implode('/', $segments) . (($last === '.' || $last === '..') ? '/' : '');
+    return $origin . $path . $rest;
 }
 
 $in = json_decode(file_get_contents('php://input'), true);
@@ -104,9 +140,21 @@ if ($sid === '') {
 $jar = "$jarDir/$sid.cookies";
 $statefile = "$jarDir/$sid.state";
 
+// Pro Anmeldesitzung nur ein Request gleichzeitig (z. B. Doppelklick beim Captcha), sonst
+// wuerden zwei Requests denselben state und dieselben Cookies gegeneinander veraendern.
+$lock = @fopen("$jarDir/$sid.lock", 'c');
+if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+    out(['status' => 'busy', 'message' => 'Die Anmeldung laeuft bereits. Bitte einen Moment warten.']);
+}
+
 // $post: null = GET, sonst Formulardaten. Liefert [http_code, header, body, effektive URL].
 function request($url, $jar, $post = null, $follow = false)
 {
+    global $deadline;
+    $remaining = (int)floor($deadline - microtime(true));
+    if ($remaining < 2) {
+        fail('Zeitueberschreitung bei der Anmeldung: Porsche antwortet zu langsam. Bitte spaeter erneut versuchen.');
+    }
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -114,7 +162,7 @@ function request($url, $jar, $post = null, $follow = false)
         CURLOPT_FOLLOWLOCATION => $follow,
         CURLOPT_COOKIEJAR => $jar,
         CURLOPT_COOKIEFILE => $jar,
-        CURLOPT_TIMEOUT => 30,
+        CURLOPT_TIMEOUT => min(30, $remaining),
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_USERAGENT => 'Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36',
@@ -235,8 +283,8 @@ for ($i = 0; $i < MAX_RESUME_REDIRECTS; $i++) {
         $code = $cp['code'];
         break;
     }
-    if (parse_url($url, PHP_URL_HOST) !== AUTH) {
-        break; // Callback ohne Code - nicht ausserhalb von Auth0 weiterverfolgen
+    if (parse_url($url, PHP_URL_SCHEME) !== 'https' || parse_url($url, PHP_URL_HOST) !== AUTH) {
+        break; // nur per https und nur innerhalb von Auth0 weiterverfolgen
     }
     [$hc, $headers, $body] = request($url, $jar);
     $loc = location_of($headers);
@@ -265,6 +313,11 @@ for ($i = 0; $i < MAX_RESUME_REDIRECTS; $i++) {
     }
     error_log('Porsche auth: unerwartete Antwort HTTP ' . $hc . ' bei ' . strtok($url, '?'));
     break;
+}
+if ($code === '') {
+    // auch das Ziel der letzten Weiterleitung auswerten
+    parse_str((string)parse_url($url, PHP_URL_QUERY), $cp);
+    $code = $cp['code'] ?? '';
 }
 if ($code === '') {
     fail('Kein Authorization-Code erhalten. Bitte erneut versuchen.');
