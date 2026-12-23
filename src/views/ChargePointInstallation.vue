@@ -359,6 +359,7 @@
                   title="Zugeordnete ID-Tags"
                   no-elements-message="Keine keine ID-Tags zugeordnet."
                   :readonly="true"
+                  :valid-elements="idTagOptions"
                   :model-value="chargePointTemplate.valid_tags"
                 >
                   <template #help>
@@ -508,6 +509,7 @@ import { FontAwesomeIcon, FontAwesomeLayers } from "@fortawesome/vue-fontawesome
 library.add(fasPlus, fasTrash, fasCopy, fasCalendarDay, fasCalendarAlt, fasCalendarWeek, fasChargingStation, farFile);
 
 import ComponentState from "../components/mixins/ComponentState.vue";
+import IdTags from "../components/mixins/IdTags.vue";
 import SystemVersion from "../components/mixins/SystemVersion.vue";
 import OpenwbChargePointProxy from "../components/charge_points/OpenwbChargePointProxy.vue";
 import TemplateAutoLockPlan from "../components/charge_points/TemplateAutoLockPlan.vue";
@@ -520,7 +522,7 @@ export default {
     OpenwbChargePointProxy,
     TemplateAutoLockPlan,
   },
-  mixins: [ComponentState, SystemVersion],
+  mixins: [ComponentState, IdTags, SystemVersion],
   props: {
     installAssistantActive: {
       type: Boolean,

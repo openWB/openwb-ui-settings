@@ -548,6 +548,7 @@ library.add(fasCar);
 library.add(fasCar, fasChargingStation, fasLock, fasPen, fasPlug, fasPlus, fasTag, fasTags, fasTrash, farFile);
 
 import ComponentState from "../components/mixins/ComponentState.vue";
+import IdTags from "../components/mixins/IdTags.vue";
 import SystemVersion from "../components/mixins/SystemVersion.vue";
 
 export default {
@@ -556,7 +557,7 @@ export default {
     FontAwesomeIcon,
     FontAwesomeLayers,
   },
-  mixins: [ComponentState, SystemVersion],
+  mixins: [ComponentState, IdTags, SystemVersion],
   emits: ["save", "reset", "defaults", "sendCommand"],
   data() {
     return {
@@ -602,17 +603,6 @@ export default {
     },
     idTagList() {
       return Object.values(this.updateIdTagList());
-    },
-    idTags() {
-      return Object.values(this.getWildcardTopics("openWB/optional/rfid/tags/+")).filter(
-        (tag) => tag !== undefined && tag !== null,
-      );
-    },
-    sortedIdTags() {
-      return [...this.idTags].sort((a, b) => this.compareIdTags(a, b));
-    },
-    idTagOptions() {
-      return this.sortedIdTags.map((tag) => ({ value: tag.key, label: `${tag.name} (${tag.key})` }));
     },
     modalIdTagKeyError() {
       return this.getIdTagKeyError(this.modalIdTag.key);
@@ -666,12 +656,6 @@ export default {
     /* id-tag management */
     getIdTagTopic(key) {
       return `openWB/optional/rfid/tags/${key}`;
-    },
-    compareIdTags(a, b) {
-      return (
-        `${a.name} (${a.key})`.localeCompare(`${b.name} (${b.key})`, "de", { sensitivity: "base" }) ||
-        a.key.localeCompare(b.key)
-      );
     },
     getIdTagKeyError(key) {
       if (this.isEditingIdTag || key === "" || key === null || key === undefined) {

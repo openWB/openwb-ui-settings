@@ -194,6 +194,7 @@
                   title="Zugeordnete ID-Tags"
                   no-elements-message="Keine keine ID-Tags zugeordnet."
                   :readonly="true"
+                  :valid-elements="idTagOptions"
                   :model-value="$store.state.mqtt['openWB/vehicle/' + vehicleId + '/tag_id']"
                 >
                   <template #help>
@@ -1457,6 +1458,7 @@ library.add(
 );
 
 import ComponentState from "../components/mixins/ComponentState.vue";
+import IdTags from "../components/mixins/IdTags.vue";
 import OpenwbVehicleProxy from "../components/vehicles/OpenwbVehicleProxy.vue";
 import ChargeTemplateScheduledChargingPlan from "../components/vehicles/ChargeTemplateScheduledChargingPlan.vue";
 import ChargeTemplateTimeChargingPlan from "../components/vehicles/ChargeTemplateTimeChargingPlan.vue";
@@ -1470,7 +1472,7 @@ export default {
     ChargeTemplateScheduledChargingPlan,
     ChargeTemplateTimeChargingPlan,
   },
-  mixins: [ComponentState],
+  mixins: [ComponentState, IdTags],
   props: {
     installAssistantActive: {
       type: Boolean,
