@@ -557,7 +557,7 @@ export default {
     FontAwesomeLayers,
   },
   mixins: [ComponentState, SystemVersion],
-  emits: ["save", "reset", "defaults"],
+  emits: ["save", "reset", "defaults", "sendCommand"],
   data() {
     return {
       mqttTopics: [
@@ -728,8 +728,8 @@ export default {
     removeIdTag(key, event) {
       // prevent further processing of the click event
       event.stopPropagation();
-      // an undefined value is published as an empty payload and removes the retained topic
-      this.updateState(this.getIdTagTopic(key), undefined);
+      // the backend ignores empty payloads, null removes the retained topic
+      this.updateState(this.getIdTagTopic(key), null);
     },
     getChargePointTemplateIndex(chargePointTemplate) {
       // get trailing characters as index

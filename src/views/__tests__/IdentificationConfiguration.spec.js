@@ -386,7 +386,7 @@ describe("Identification configuration - ID tags", () => {
     const trash = wrapper.findAllComponents(OpenwbBaseAvatar).filter((avatar) => avatar.classes("bg-danger"));
     await trash[0].trigger("click");
     expect(tagTopic("A1") in store.state.mqtt).toBe(true);
-    expect(store.state.mqtt[tagTopic("A1")]).toBeUndefined();
+    expect(store.state.mqtt[tagTopic("A1")]).toBeNull();
     expect(wrapper.vm.idTagOptions.map((option) => option.value)).toEqual(["B2", "C3"]);
   });
 });
