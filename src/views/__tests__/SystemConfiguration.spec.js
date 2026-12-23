@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import SystemConfiguration from "./SystemConfiguration.vue";
+import SystemConfiguration from "../SystemConfiguration.vue";
 
 function versionView() {
   const metadata = {

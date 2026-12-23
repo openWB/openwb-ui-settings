@@ -1,4 +1,54 @@
 <template>
+  <!-- modal dialogs -->
+  <openwb-base-modal-dialog
+    :show="showIdTagModal"
+    :title="isEditingIdTag ? 'ID-Tag bearbeiten' : 'ID-Tag hinzufügen'"
+    subtype="success"
+    :buttons="[
+      {
+        text: isEditingIdTag ? 'Speichern' : 'ID-Tag hinzufügen',
+        event: 'confirm',
+        subtype: 'success',
+        disabled: !modalIdTagValid,
+      },
+    ]"
+    @modal-result="saveIdTag($event)"
+  >
+    <form
+      name="idTagForm"
+      @submit.prevent
+    >
+      <openwb-base-alert
+        v-if="modalIdTagKeyError"
+        subtype="danger"
+      >
+        {{ modalIdTagKeyError }}
+      </openwb-base-alert>
+      <openwb-base-text-input
+        v-model="modalIdTag.key"
+        title="ID-Tag"
+        subtype="text"
+        required
+        :disabled="isEditingIdTag"
+        empty-value=""
+        :validator="(value) => getIdTagKeyError(value) ?? true"
+      />
+      <openwb-base-text-input
+        v-model="modalIdTag.name"
+        title="Name"
+        subtype="text"
+        required
+        empty-value=""
+      />
+      <openwb-base-textarea
+        v-model="modalIdTag.comment"
+        title="Kommentar"
+        subtype="text"
+        rows="5"
+      />
+    </form>
+  </openwb-base-modal-dialog>
+  <!-- main content -->
   <div class="optionalComponents">
     <form name="optionalComponentsForm">
       <openwb-base-card title="Identifikation">
@@ -64,12 +114,112 @@
           :model-value="idTagList.join('\n')"
         />
       </openwb-base-card>
+      <openwb-base-heading> ID-Tags verwalten </openwb-base-heading>
+      <openwb-base-card
+        title="ID-Tags"
+        :collapsible="true"
+        :collapsed="true"
+      >
+        <template #header>
+          <font-awesome-icon :icon="['fas', 'tags']" />
+          ID-Tags
+        </template>
+        <template #actions>
+          <openwb-base-avatar
+            v-if="
+              $store.state.mqtt['openWB/general/extern'] === false &&
+              $store.state.mqtt['openWB/optional/rfid/active'] === true
+            "
+            class="bg-success clickable"
+            @click="openAddIdTagModal"
+          >
+            <font-awesome-icon :icon="['fas', 'plus']" />
+          </openwb-base-avatar>
+        </template>
+        <openwb-base-alert
+          v-if="$store.state.mqtt['openWB/general/extern'] === true"
+          subtype="info"
+        >
+          Diese Einstellungen sind nicht verfügbar, solange sich diese openWB im Steuerungsmodus "secondary"
+          befindet.<br />
+          Die Verwaltung der ID-Tags bitte auf der "primary" openWB durchführen.
+        </openwb-base-alert>
+        <openwb-base-alert
+          v-else-if="$store.state.mqtt['openWB/optional/rfid/active'] === false"
+          subtype="info"
+        >
+          Diese Einstellungen sind nur verfügbar, wenn Identifikation aktiviert ist.
+        </openwb-base-alert>
+        <div v-else>
+          <openwb-base-alert subtype="info">
+            Hier können ID-Tags mit einem Namen und einem optionalen Kommentar angelegt werden. Die gespeicherten
+            ID-Tags werden bei den Zuordnungen auf dieser Seite zur Auswahl angeboten. Zugeordnet und in den Ladepunkt-
+            Profilen, Fahrzeugen und Verbrauchern gespeichert wird weiterhin nur der ID-Tag selbst.
+          </openwb-base-alert>
+          <openwb-base-alert
+            v-if="sortedIdTags.length === 0"
+            subtype="info"
+          >
+            Es wurden noch keine ID-Tags angelegt.
+          </openwb-base-alert>
+          <openwb-base-card
+            v-for="tag in sortedIdTags"
+            :key="tag.key"
+            :collapsible="true"
+            :collapsed="true"
+          >
+            <template #header>
+              <font-awesome-icon :icon="['fas', 'tag']" />
+              {{ tag.name }} ({{ tag.key }})
+            </template>
+            <template #actions="slotProps">
+              <template v-if="!slotProps.collapsed">
+                <openwb-base-avatar
+                  class="bg-warning clickable"
+                  @click="openEditIdTagModal(tag, $event)"
+                >
+                  <font-awesome-icon :icon="['fas', 'pen']" />
+                </openwb-base-avatar>
+                <openwb-base-avatar
+                  class="bg-danger clickable ml-2"
+                  @click="removeIdTag(tag.key, $event)"
+                >
+                  <font-awesome-icon :icon="['fas', 'trash']" />
+                </openwb-base-avatar>
+              </template>
+            </template>
+            <p
+              v-if="tag.comment"
+              class="mb-0"
+              style="white-space: pre-line"
+            >
+              {{ tag.comment }}
+            </p>
+            <p
+              v-else
+              class="mb-0 text-muted font-italic"
+            >
+              Kein Kommentar hinterlegt.
+            </p>
+          </openwb-base-card>
+        </div>
+      </openwb-base-card>
       <openwb-base-heading> Entsperren von Ladepunkten (gekoppelt an Ladepunkt-Profil) </openwb-base-heading>
       <openwb-base-card
         title="Ladepunkt-Profile"
         :collapsible="true"
         :collapsed="true"
       >
+        <template #header>
+          <font-awesome-layers class="fa-lg">
+            <font-awesome-icon :icon="['far', 'file']" />
+            <font-awesome-icon
+              :icon="['fas', 'charging-station']"
+              transform="shrink-8"
+            />
+          </font-awesome-layers>
+          Ladepunkt-Profile
+        </template>
         <openwb-base-alert
           v-if="$store.state.mqtt['openWB/general/extern'] === true"
           subtype="info"
@@ -89,19 +239,38 @@
             Hier zugeordnete ID-Tags entsperren beim Scannen das jeweilige Ladepunkt-Profil. Der ID-Tag kann an jedem
             Ladepunkt genutzt werden, dem das entsprechende Ladepunkt-Profil zugeordnet wurde.
           </openwb-base-alert>
-          <div
+          <openwb-base-card
             v-for="(chargePointTemplate, chargePointTemplateKey) in chargePointTemplates"
             :key="chargePointTemplateKey"
+            :collapsible="true"
+            :collapsed="true"
           >
-            <hr v-if="getChargePointTemplateIndex(chargePointTemplateKey) != 0" />
-            <openwb-base-heading class="mt-0">
+            <template #header>
               {{ chargePointTemplate.name }}
-            </openwb-base-heading>
+            </template>
+            <template #actions="slotProps">
+              <template v-if="slotProps.collapsed">
+                <openwb-base-tooltip
+                  v-if="chargePointTemplate.valid_tags?.length > 0"
+                  class="mr-2"
+                  description="ID-Tags zugeordnet"
+                >
+                  <font-awesome-icon :icon="['fas', 'tag']" />
+                </openwb-base-tooltip>
+                <openwb-base-tooltip
+                  v-if="chargePointTemplate.disable_after_unplug === true"
+                  description="Sperre nach Abstecken aktiv"
+                >
+                  <font-awesome-icon :icon="['fas', 'lock']" />
+                </openwb-base-tooltip>
+              </template>
+            </template>
             <openwb-base-array-input
               v-if="$store.state.mqtt['openWB/optional/rfid/active'] === true"
               title="Zugeordnete ID-Tags"
               :no-elements-message="'&quot;' + chargePointTemplate.name + '&quot; sind keine ID-Tags zugeordnet.'"
               pattern="^[^\s].*[^\s]$"
+              :valid-elements="idTagOptions"
               :model-value="chargePointTemplate.valid_tags"
               @update:model-value="updateState(chargePointTemplateKey, $event, 'valid_tags')"
             />
@@ -129,7 +298,7 @@
                 Ladepunkt entsperrt.
               </template>
             </openwb-base-button-group-input>
-          </div>
+          </openwb-base-card>
         </div>
       </openwb-base-card>
       <openwb-base-heading> Zuordnung von Fahrzeugen </openwb-base-heading>
@@ -139,6 +308,10 @@
         :collapsible="true"
         :collapsed="true"
       >
+        <template #header>
+          <font-awesome-icon :icon="['fas', 'car']" />
+          Fahrzeuge
+        </template>
         <openwb-base-alert
           v-if="$store.state.mqtt['openWB/general/extern'] === true"
           subtype="info"
@@ -159,23 +332,33 @@
             Scannen des ID-Tags noch kein Fahrzeug angeschlossen muss dies zeitnah erfolgen, da der ID-Tag nach 5
             Minuten verworfen wird.
           </openwb-base-alert>
-          <div
+          <openwb-base-card
             v-for="vehicleId in vehicleIndexes"
             :key="vehicleId"
+            subtype="info"
+            :collapsible="true"
+            :collapsed="true"
           >
-            <hr v-if="vehicleId != vehicleIndexes[0]" />
-            <openwb-base-heading class="mt-0">
+            <template #header>
               <font-awesome-icon
                 :icon="['fas', 'car']"
                 class="fa-border"
-                size="xs"
                 :style="{
                   backgroundColor: $store.state.mqtt['openWB/vehicle/' + vehicleId + '/color'],
                   color: getContrastColor($store.state.mqtt['openWB/vehicle/' + vehicleId + '/color']),
+                  '--fa-border-color': getContrastColor($store.state.mqtt['openWB/vehicle/' + vehicleId + '/color']),
                 }"
               />
               {{ $store.state.mqtt["openWB/vehicle/" + vehicleId + "/name"] }}
-            </openwb-base-heading>
+            </template>
+            <template #actions="slotProps">
+              <openwb-base-tooltip
+                v-if="slotProps.collapsed && $store.state.mqtt['openWB/vehicle/' + vehicleId + '/tag_id']?.length > 0"
+                description="ID-Tags zugeordnet"
+              >
+                <font-awesome-icon :icon="['fas', 'tag']" />
+              </openwb-base-tooltip>
+            </template>
             <openwb-base-array-input
               v-if="$store.state.mqtt['openWB/optional/rfid/active'] === true"
               title="Zugeordnete ID-Tags"
@@ -185,6 +368,7 @@
                 '&quot; sind keine ID-Tags zugeordnet.'
               "
               pattern="^[^\s].*[^\s]$"
+              :valid-elements="idTagOptions"
               :model-value="$store.state.mqtt['openWB/vehicle/' + vehicleId + '/tag_id']"
               @update:model-value="updateState('openWB/vehicle/' + vehicleId + '/tag_id', $event)"
             />
@@ -238,7 +422,7 @@
                 , denen dieses Lade-Profil zugeordnet wurde.
               </template>
             </openwb-base-button-group-input>
-          </div>
+          </openwb-base-card>
         </div>
       </openwb-base-card>
       <template v-if="Object.keys(rfidConsumers).length > 0">
@@ -249,6 +433,10 @@
           :collapsible="true"
           :collapsed="true"
         >
+          <template #header>
+            <font-awesome-icon :icon="['fas', 'plug']" />
+            Verbraucher
+          </template>
           <openwb-base-alert
             v-if="$store.state.mqtt['openWB/general/extern'] === true"
             subtype="info"
@@ -267,26 +455,38 @@
               wird nach der eingestellten Wartezeit zurückgesetzt. RFID setzt die Verwendung des integrierten Zählers
               voraus. Der RFID-Reader der openWB wird gemeinsam mit den Ladepunkten genutzt.
             </openwb-base-alert>
-            <div
+            <openwb-base-card
               v-for="(consumer, topic) in rfidConsumers"
               :key="topic"
+              subtype="purple"
+              :collapsible="true"
+              :collapsed="true"
             >
-              <openwb-base-heading>
+              <template #header>
                 <font-awesome-icon
                   :icon="['fas', 'plug']"
                   class="fa-border"
-                  size="xs"
                   :style="{
                     backgroundColor: consumer.color,
                     color: getContrastColor(consumer.color),
+                    '--fa-border-color': getContrastColor(consumer.color),
                   }"
                 />
                 {{ consumer.name }}
-              </openwb-base-heading>
+              </template>
+              <template #actions="slotProps">
+                <openwb-base-tooltip
+                  v-if="slotProps.collapsed && consumer.config.valid_tags?.length > 0"
+                  description="ID-Tags zugeordnet"
+                >
+                  <font-awesome-icon :icon="['fas', 'tag']" />
+                </openwb-base-tooltip>
+              </template>
               <openwb-base-array-input
                 title="Zugeordnete ID-Tags"
                 :no-elements-message="`&quot;${consumer.name}&quot; sind keine ID-Tags zugeordnet.`"
                 pattern="^[^\s].*[^\s]$"
+                :valid-elements="idTagOptions"
                 :model-value="consumer.config.valid_tags ?? []"
                 @update:model-value="updateState(topic, $event, 'valid_tags')"
               />
@@ -314,7 +514,7 @@
               >
                 <template #help>Nach dem Zurücksetzen ist erneut eine Freischaltung per RFID erforderlich.</template>
               </openwb-base-number-input>
-            </div>
+            </openwb-base-card>
           </div>
         </openwb-base-card>
       </template>
@@ -330,22 +530,35 @@
 
 <script>
 import { library } from "@fortawesome/fontawesome-svg-core";
-import { faCar as fasCar, faPlug as fasPlug } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import {
+  faCar as fasCar,
+  faChargingStation as fasChargingStation,
+  faLock as fasLock,
+  faPlug as fasPlug,
+  faPen as fasPen,
+  faPlus as fasPlus,
+  faTag as fasTag,
+  faTags as fasTags,
+  faTrash as fasTrash,
+} from "@fortawesome/free-solid-svg-icons";
+import { faFile as farFile } from "@fortawesome/free-regular-svg-icons";
+import { FontAwesomeIcon, FontAwesomeLayers } from "@fortawesome/vue-fontawesome";
 
 library.add(fasCar);
-library.add(fasCar, fasPlug);
+library.add(fasCar, fasChargingStation, fasLock, fasPen, fasPlug, fasPlus, fasTag, fasTags, fasTrash, farFile);
 
 import ComponentState from "../components/mixins/ComponentState.vue";
+import IdTags from "../components/mixins/IdTags.vue";
 import SystemVersion from "../components/mixins/SystemVersion.vue";
 
 export default {
   name: "IdentificationConfigView",
   components: {
     FontAwesomeIcon,
+    FontAwesomeLayers,
   },
-  mixins: [ComponentState, SystemVersion],
-  emits: ["save", "reset", "defaults"],
+  mixins: [ComponentState, IdTags, SystemVersion],
+  emits: ["save", "reset", "defaults", "sendCommand"],
   data() {
     return {
       mqttTopics: [
@@ -362,6 +575,7 @@ export default {
         { topic: "openWB/consumer/+/set/rfid", writeable: false },
         { topic: "openWB/general/extern", writeable: false },
         { topic: "openWB/optional/rfid/active", writeable: true },
+        { topic: "openWB/optional/rfid/tags/+", writeable: true },
         { topic: "openWB/vehicle/+/charge_template", writeable: false },
         { topic: "openWB/vehicle/+/color", writeable: false },
         { topic: "openWB/vehicle/+/name", writeable: false },
@@ -369,6 +583,9 @@ export default {
         { topic: "openWB/vehicle/template/charge_template/+", writeable: true },
       ],
       tempIdTagList: {},
+      showIdTagModal: false,
+      editIdTagKey: null,
+      modalIdTag: { key: "", name: "", comment: "" },
     };
   },
   computed: {
@@ -386,6 +603,15 @@ export default {
     },
     idTagList() {
       return Object.values(this.updateIdTagList());
+    },
+    modalIdTagKeyError() {
+      return this.getIdTagKeyError(this.modalIdTag.key);
+    },
+    isEditingIdTag() {
+      return this.editIdTagKey !== null;
+    },
+    modalIdTagValid() {
+      return this.modalIdTag.key !== "" && this.modalIdTag.name.trim() !== "" && this.modalIdTagKeyError === undefined;
     },
     chargePointTemplates: {
       get() {
@@ -426,6 +652,68 @@ export default {
       return this.$store.state.mqtt["openWB/chargepoint/" + chargePointIndex + "/config"]
         ? this.$store.state.mqtt["openWB/chargepoint/" + chargePointIndex + "/config"].name
         : "Ladepunkt " + chargePointIndex;
+    },
+    /* id-tag management */
+    getIdTagTopic(key) {
+      return `openWB/optional/rfid/tags/${key}`;
+    },
+    getIdTagKeyError(key) {
+      if (this.isEditingIdTag || key === "" || key === null || key === undefined) {
+        return undefined;
+      }
+      if (!/^\S(.*\S)?$/.test(key)) {
+        return "Der ID-Tag darf nicht mit einem Leerzeichen beginnen oder enden.";
+      }
+      if (/[/+#]/.test(key)) {
+        return 'Der ID-Tag darf die Zeichen "/", "+" und "#" nicht enthalten.';
+      }
+      if (this.idTags.some((tag) => tag.key === key)) {
+        return "Dieser ID-Tag ist bereits angelegt.";
+      }
+      return undefined;
+    },
+    focusFirstModalField() {
+      // the modal is rendered on the next tick
+      this.$nextTick(() => {
+        document.querySelector("form[name='idTagForm'] input:not([disabled]):not([readonly])")?.focus();
+      });
+    },
+    openAddIdTagModal(event) {
+      // prevent further processing of the click event
+      event.stopPropagation();
+      this.editIdTagKey = null;
+      this.modalIdTag = { key: "", name: "", comment: "" };
+      this.showIdTagModal = true;
+      this.focusFirstModalField();
+    },
+    openEditIdTagModal(tag, event) {
+      // prevent further processing of the click event
+      event.stopPropagation();
+      this.editIdTagKey = tag.key;
+      this.modalIdTag = { key: tag.key, name: tag.name, comment: tag.comment ?? "" };
+      this.showIdTagModal = true;
+      this.focusFirstModalField();
+    },
+    saveIdTag(modalResult) {
+      this.showIdTagModal = false;
+      if (modalResult !== "confirm" || !this.modalIdTagValid) {
+        return;
+      }
+      const key = this.modalIdTag.key;
+      this.updateState(this.getIdTagTopic(key), {
+        ...this.$store.state.mqtt[this.getIdTagTopic(key)],
+        key: key,
+        name: this.modalIdTag.name.trim(),
+        comment: this.modalIdTag.comment,
+      });
+      this.editIdTagKey = null;
+      this.modalIdTag = { key: "", name: "", comment: "" };
+    },
+    removeIdTag(key, event) {
+      // prevent further processing of the click event
+      event.stopPropagation();
+      // the backend ignores empty payloads, null removes the retained topic
+      this.updateState(this.getIdTagTopic(key), null);
     },
     getChargePointTemplateIndex(chargePointTemplate) {
       // get trailing characters as index
