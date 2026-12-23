@@ -49,12 +49,12 @@
       <template #help>
         Vertragliche Obergrenze für den reinen Börsenpreis, z.B. bei Tarifen mit Preislimit. Der Börsenpreis wird je
         Zeitintervall vor Addition des Aufschlags und der Mehrwertsteuer begrenzt. Der Aufschlag wird nicht gedeckelt.
-        Die Obergrenze immer netto eingeben, auch bei Preisart Brutto. Leer lassen für Tarife ohne Preislimit.
+        Die Obergrenze immer netto eingeben, auch bei Anzeige brutto. Leer lassen für Tarife ohne Preislimit.
       </template>
     </openwb-base-number-input>
 
     <openwb-base-button-group-input
-      title="Preisart"
+      title="Preise anzeigen"
       :buttons="[
         { buttonValue: true, text: 'Netto' },
         { buttonValue: false, text: 'Brutto' },
@@ -63,8 +63,8 @@
       @update:model-value="updateConfiguration($event, 'configuration.net')"
     >
       <template #help>
-        Netto: Börsenpreise inkl. Aufschlag ohne MwSt<br />
-        Brutto: Börsenpreise inkl. Aufschlag mit MwSt
+        Aufschlag und Börsenpreisobergrenze netto eingeben. Bei brutto rechnet openWB die Mehrwertsteuer auf.
+        Netzentgelte haben eine eigene Angabe bei den Netzentgelten.
       </template>
     </openwb-base-button-group-input>
 

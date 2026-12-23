@@ -1,9 +1,9 @@
 <template>
   <div class="grid-fee-fixed-hours">
     <openwb-base-alert subtype="info">
-      Konfiguriert zeitabhängige Netzentgelte, z. B. Hoch- und Niedertarif (HT/NT) oder §14a EnWG Modul 3. Trage als
-      Standardpreis das Netzentgelt ein, das außerhalb aller Tarife gilt (z. B. NT), und lege darunter einen Tarif (z.
-      B. HT) mit Preis, Wochentagen und Uhrzeiten an.
+      Konfiguriert zeitabhängige Netzentgelte, z. B. Hoch- und Niedertarif (HT/NT) oder §14a EnWG Modul 3. Der
+      Standardpreis gilt, wenn kein Tarif aktiv ist. Weitere Zeiten (z. B. HT, NT) darunter als Tarif mit Preis,
+      Wochentagen und Uhrzeiten anlegen. Netzentgelte netto eingeben.
     </openwb-base-alert>
     <openwb-base-button-group-input
       title="Netzentgelt im Strompreis enthalten"
@@ -34,8 +34,34 @@
       :model-value="parseFloat((value.configuration.default_price * 100000).toFixed(4))"
       @update:model-value="value.configuration.default_price = $event / 100000"
     >
-      <template #help> Gilt immer, wenn kein Tarif aktiv ist, z. B. der Niedertarif (NT). </template>
+      <template #help>
+        Gilt, wenn kein Tarif aktiv ist. Bei „Netzentgelt im Strompreis enthalten: Ja“ das im Strompreis enthaltene
+        Netzentgelt eintragen, z. B. bei Modul 3 den Standardtarif (ST).
+      </template>
     </openwb-base-number-input>
+    <openwb-base-button-group-input
+      title="Preise anzeigen"
+      :buttons="[
+        { buttonValue: true, text: 'Netto' },
+        { buttonValue: false, text: 'Brutto' },
+      ]"
+      :model-value="value.configuration.net ?? true"
+      @update:model-value="updateConfiguration($event, 'configuration.net')"
+    >
+      <template #help>
+        Bei brutto rechnet openWB die Mehrwertsteuer auf die Netzentgelte. Wie beim Stromtarif wählen.
+      </template>
+    </openwb-base-button-group-input>
+    <openwb-base-number-input
+      v-if="value.configuration.net === false"
+      title="Mehrwertsteuer"
+      unit="%"
+      :min="0"
+      :max="50"
+      :step="0.01"
+      :model-value="value.configuration.tax ?? 19"
+      @update:model-value="updateConfiguration($event, 'configuration.tax')"
+    />
     <hr />
     <openwb-base-heading>
       Tarife
