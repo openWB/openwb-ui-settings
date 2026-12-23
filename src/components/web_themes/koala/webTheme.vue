@@ -22,6 +22,28 @@
       </template>
     </openwb-base-button-group-input>
     <hr />
+    <openwb-base-button-group-input
+      title="Aktueller Strompreis im Energiefluss"
+      :buttons="[
+        {
+          buttonValue: false,
+          text: 'Aus',
+          class: 'btn-outline-danger',
+        },
+        {
+          buttonValue: true,
+          text: 'An',
+          class: 'btn-outline-success',
+        },
+      ]"
+      :model-value="webTheme.configuration.show_price_badge !== false"
+      @update:model-value="updateConfiguration($event, 'configuration.show_price_badge')"
+    >
+      <template #help>
+        Zeigt den aktuellen Strompreis inklusive Netzentgelten als Plakette am EVU-Symbol, wenn ein Preis vorliegt.
+      </template>
+    </openwb-base-button-group-input>
+    <hr />
     <openwb-base-range-input
       title="Zeitfenster Verlaufsdiagramm"
       :min="15"
