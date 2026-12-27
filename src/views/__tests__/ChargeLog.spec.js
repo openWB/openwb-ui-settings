@@ -47,4 +47,10 @@ describe("ChargeLog", () => {
     wrapper.vm.chargeLogRequestData.end_date = "2028-03-05";
     expect(wrapper.vm.chargeLogDate).toBe("");
   });
+
+  it("exports only visible columns", () => {
+    const fields = wrapper.vm.visibleColumns.map((column) => column.field);
+    expect(fields).toContain("time_begin");
+    expect(fields).not.toContain("time_end");
+  });
 });

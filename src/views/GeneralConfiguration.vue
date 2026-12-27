@@ -615,7 +615,7 @@
           >
             <template #title>
               <font-awesome-icon :icon="['fas', 'charging-station']" />
-              Seriennummer
+              Seriennummer des Zählers
             </template>
           </openwb-base-button-group-input>
           <openwb-base-button-group-input

@@ -136,7 +136,7 @@
             </template>
             <template #time_time_charged="data">
               <div class="td-end">
-                {{ data.value.time_time_charged }}
+                {{ formatDuration(data.value.time_time_charged) }}
               </div>
             </template>
             <template #data_costs="data">
@@ -298,7 +298,14 @@
           <div v-if="totalRecordCount > 0">
             <div class="row justify-content-center">
               <openwb-base-click-button
-                class="col-4 btn-success"
+                class="col-4 btn-success mr-2"
+                @button-clicked="downloadPdf()"
+              >
+                Als PDF exportieren
+                <font-awesome-icon :icon="['fas', 'file-pdf']" />
+              </openwb-base-click-button>
+              <openwb-base-click-button
+                class="col-4 btn-success mt-0"
                 @button-clicked="downloadChargeLog()"
               >
                 Als CSV exportieren
@@ -326,7 +333,7 @@
             >
               <template #time_charged="data">
                 <div class="td-end">
-                  {{ data.value.time_charged }}
+                  {{ formatDuration(data.value.time_charged) }}
                 </div>
               </template>
               <template #imported_since_mode_switch="data">
@@ -359,10 +366,14 @@
 
 <script>
 import { library } from "@fortawesome/fontawesome-svg-core";
-import { faFilter as fasFilter, faDownload as fasDownload } from "@fortawesome/free-solid-svg-icons";
+import {
+  faFilter as fasFilter,
+  faDownload as fasDownload,
+  faFilePdf as fasFilePdf,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 
-library.add(fasFilter, fasDownload);
+library.add(fasFilter, fasDownload, fasFilePdf);
 
 import Vue3TableLite from "vue3-table-lite";
 import ComponentState from "../components/mixins/ComponentState.vue";
@@ -500,7 +511,7 @@ export default {
             sortable: true,
           },
           {
-            label: "Seriennummer",
+            label: "Zähler Seriennummer",
             field: "chargepoint_serial_number",
             sortable: true,
           },
@@ -637,6 +648,11 @@ export default {
             columnClasses: this.addClasses(column.field),
           };
         });
+    },
+    visibleColumns() {
+      return this.chargeLogColumns.filter(
+        (column) => column.columnClasses.length === 0 && column.field !== "data_used_fallback",
+      );
     },
     chargeLogHasFallback() {
       // Check the complete returned/filtered list, not just the current table page.
@@ -919,6 +935,53 @@ export default {
       this.$refs.downloadChargeLogLink.href = this.makeTextFile(this.chargeLogCsv);
       this.$refs.downloadChargeLogLink.dispatchEvent(new MouseEvent("click"));
     },
+    async downloadPdf() {
+      const { createChargeLogPdf } = await import("../components/charge_log/chargeLogPdf.js");
+      const pdf = await createChargeLogPdf({
+        title: "Ladeprotokoll",
+        details: this.getPdfDetails(),
+        columns: this.visibleColumns,
+        rows: this.chargeLogDataset,
+        totals: this.chargeLogTotals[0],
+        formatters: {
+          time_time_charged: this.formatDuration,
+          data_costs: this.formatCosts,
+          data_power_source: (value) => (value ? this.getProgressTitle(value) : "-"),
+          vehicle_prio: this.formatBool,
+          vehicle_odometer: this.formatOdometer,
+          vehicle_soc_at_start: this.formatSoc,
+          vehicle_soc_at_end: this.formatSoc,
+          data_imported_since_mode_switch: this.formatWh,
+          chargepoint_imported_at_start: this.formatWh,
+          chargepoint_imported_at_end: this.formatWh,
+          data_exported_since_mode_switch: (value) => this.formatWh(value || 0),
+          chargepoint_exported_at_start: (value) => this.formatWh(value || 0),
+          chargepoint_exported_at_end: (value) => this.formatWh(value || 0),
+        },
+        hasFallback: this.chargeLogHasFallback,
+      });
+      pdf.save(`${this.fileName}.pdf`);
+    },
+    getPdfDetails() {
+      const filter = this.chargeLogRequestData.filter;
+      const getTexts = (list, ids) => ids.map((id) => list.find((item) => item.value === id)?.text ?? id).join(", ");
+      const vehicles = filter.vehicle.id.map((id) => {
+        const licensePlate = this.getLicensePlate(id);
+        return getTexts(this.vehicleList, [id]) + (licensePlate ? ` (${licensePlate})` : "");
+      });
+      return [
+        [
+          "Zeitraum",
+          `${this.formatDate(this.chargeLogRequestData.start_date)} - ${this.formatDate(this.chargeLogRequestData.end_date)}`,
+        ],
+        ["Fahrzeug", vehicles.join(", ") || "Alle"],
+        ["Ladepunkt", getTexts(this.chargePointList, filter.chargepoint.id)],
+        ["Lademodus", filter.vehicle.chargemode.map((mode) => this.translateChargeMode(mode)).join(", ")],
+        ["Priorität", filter.vehicle.prio === undefined ? "" : this.formatBool(filter.vehicle.prio)],
+        ["ID-Tags", filter.vehicle.tag.join(", ")],
+        ["Ladevorgänge", String(this.totalRecordCount)],
+      ].filter(([, value]) => value !== "");
+    },
     addClasses(fieldName) {
       if (
         this.$store.state.mqtt["openWB/general/charge_log_data_config"] !== undefined &&
@@ -930,38 +993,41 @@ export default {
     },
     getProgressTitle(powerSource) {
       return (
-        `Netz: ${this.formatNumber(powerSource.grid, 0, 0)}%, ` +
-        `Ladepunkte: ${this.formatNumber(powerSource.cp, 0, 0)}%, ` +
-        `Speicher: ${this.formatNumber(powerSource.bat, 0, 0)}%, ` +
-        `PV: ${this.formatNumber(powerSource.pv, 0, 0)}%`
+        `Netz: ${this.formatNumber(powerSource.grid, 0, 0)}\u00a0%, ` +
+        `Ladepunkte: ${this.formatNumber(powerSource.cp, 0, 0)}\u00a0%, ` +
+        `Speicher: ${this.formatNumber(powerSource.bat, 0, 0)}\u00a0%, ` +
+        `PV: ${this.formatNumber(powerSource.pv, 0, 0)}\u00a0%`
       );
+    },
+    formatDuration(value) {
+      return value ? `${value} h` : "-";
     },
     formatBool(value) {
       return value ? "Ja" : "Nein";
     },
     formatW(value, unit = true) {
       let energy = this.dashIfNotSet(this.formatNumber(value / 1000, 2));
-      return unit ? energy + "kW" : energy;
+      return unit ? energy + "\u00a0kW" : energy;
     },
     formatWh(value, unit = true) {
       let energy = this.dashIfNotSet(this.formatNumber(value / 1000, 2));
-      return unit ? energy + "kWh" : energy;
+      return unit ? energy + "\u00a0kWh" : energy;
     },
     formatRange(value, unit = true) {
       let range = this.dashIfNotSet(this.formatNumber(value, 0));
-      return unit ? range + "km" : range;
+      return unit ? range + "\u00a0km" : range;
     },
     formatOdometer(value, unit = true) {
       let odometer = this.dashIfNotSet(this.formatNumber(value, 0));
-      return unit ? odometer + "km" : odometer;
+      return unit ? odometer + "\u00a0km" : odometer;
     },
     formatSoc(soc, unit = true) {
       let value = this.dashIfNotSet(this.formatNumber(soc, 0));
-      return unit ? value + "%" : value;
+      return unit ? value + "\u00a0%" : value;
     },
     formatCosts(value, unit = true) {
       let costs = this.dashIfNotSet(this.formatNumber(value, 2));
-      return unit ? costs + "€" : costs;
+      return unit ? costs + "\u00a0€" : costs;
     },
     dashIfNotSet(value) {
       if (value == undefined || value == "" || value == null) {
