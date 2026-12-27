@@ -31,6 +31,7 @@ $csv_format = [
   "chargepoint imported_at_start" => ["header" => "Zählerstand Beginn", "type" => "energy"],
   "chargepoint imported_at_end" => ["header" => "Zählerstand Ende", "type" => "energy"],
   "data imported_since_plugged" => ["header" => "Energie seit Anstecken", "type" => "energy"],
+  "vehicle license_plate" => ["header" => "Kennzeichen", "type" => "string"],
 ];
 
 // If the "year" parameter is missing or invalid, respond with HTTP 400 and return an error message.
