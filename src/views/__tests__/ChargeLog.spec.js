@@ -39,4 +39,12 @@ describe("ChargeLog", () => {
     };
     expect(wrapper.vm.chargeLogDataset[0].vehicle_license_plate).toBe("BO-AL 1E");
   });
+
+  it("sets the date range by month and clears the month for other ranges", () => {
+    wrapper.vm.chargeLogDate = "2028-02";
+    expect(wrapper.vm.chargeLogRequestData).toMatchObject({ start_date: "2028-02-01", end_date: "2028-02-29" });
+    expect(wrapper.vm.chargeLogDate).toBe("2028-02");
+    wrapper.vm.chargeLogRequestData.end_date = "2028-03-05";
+    expect(wrapper.vm.chargeLogDate).toBe("");
+  });
 });

@@ -11,13 +11,31 @@
         <openwb-base-card title="Filter">
           <openwb-base-text-input
             v-model="chargeLogDate"
-            title="Zeitraum"
+            title="Monat"
             subtype="month"
             min="2018-01"
             :show-quick-buttons="true"
             :max="currentMonth"
             @update:model-value="requestChargeLog()"
           />
+          <openwb-base-text-input
+            v-model="chargeLogRequestData.start_date"
+            title="Von"
+            subtype="date"
+            min="2018-01-01"
+            required
+            @update:model-value="requestChargeLog()"
+          />
+          <openwb-base-text-input
+            v-model="chargeLogRequestData.end_date"
+            title="Bis"
+            subtype="date"
+            :min="chargeLogRequestData.start_date"
+            required
+            @update:model-value="requestChargeLog()"
+          >
+            <template #help> Ein Ladevorgang wird dem Tag zugeordnet, an dem er endet. </template>
+          </openwb-base-text-input>
           <openwb-base-card
             title="Erweiterte Optionen"
             :collapsible="true"
@@ -376,8 +394,8 @@ export default {
       ],
       currentMonth: "",
       chargeLogRequestData: {
-        month: "",
-        year: "",
+        start_date: "",
+        end_date: "",
         filter: {
           chargepoint: {
             id: [],
@@ -567,26 +585,40 @@ export default {
       return `${location.protocol}//${location.hostname}:${port}/openWB/web/settings/downloadChargeLog.php`;
     },
     downloadUrlMonth() {
-      if (!this.chargeLogRequestData.year || !this.chargeLogRequestData.month) {
+      if (!this.chargeLogRequestData.end_date) {
         return null;
       }
-      return `${this.baseUrl}?year=${this.chargeLogRequestData.year}&month=${this.chargeLogRequestData.month}`;
+      const [year, month] = this.chargeLogRequestData.end_date.split("-");
+      return `${this.baseUrl}?year=${year}&month=${month}`;
     },
     downloadUrlYear() {
-      if (!this.chargeLogRequestData.year) {
+      if (!this.chargeLogRequestData.end_date) {
         return null;
       }
-      return `${this.baseUrl}?year=${this.chargeLogRequestData.year}`;
+      return `${this.baseUrl}?year=${this.chargeLogRequestData.end_date.split("-")[0]}`;
     },
+    // the month is only set if the date range covers exactly one month
     chargeLogDate: {
       get() {
-        return this.chargeLogRequestData.year + "-" + this.chargeLogRequestData.month;
+        const month = this.chargeLogRequestData.start_date?.slice(0, 7);
+        const isFullMonth =
+          month &&
+          this.chargeLogRequestData.start_date === `${month}-01` &&
+          this.chargeLogRequestData.end_date === this.lastDayOfMonth(month);
+        return isFullMonth ? month : "";
       },
       set(newValue) {
-        let splitDate = newValue.split("-");
-        this.chargeLogRequestData.year = splitDate[0];
-        this.chargeLogRequestData.month = splitDate[1];
+        if (newValue) {
+          this.chargeLogRequestData.start_date = `${newValue}-01`;
+          this.chargeLogRequestData.end_date = this.lastDayOfMonth(newValue);
+        }
       },
+    },
+    fileName() {
+      return (
+        "Ladeprotokoll-" +
+        (this.chargeLogDate || `${this.chargeLogRequestData.start_date}_${this.chargeLogRequestData.end_date}`)
+      );
     },
     chargeLogTotals() {
       if (this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"]) {
@@ -826,6 +858,10 @@ export default {
     }, 500);
   },
   methods: {
+    lastDayOfMonth(yearMonth) {
+      const [year, month] = yearMonth.split("-");
+      return `${yearMonth}-${new Date(year, month, 0).getDate()}`;
+    },
     getLicensePlate(vehicleId) {
       return this.$store.state.mqtt[`openWB/vehicle/${vehicleId}/info`]?.license_plate;
     },
@@ -853,6 +889,8 @@ export default {
     },
     requestChargeLog() {
       console.debug("requesting charge log with data:", JSON.stringify(this.chargeLogRequestData));
+      // do not show or export the previous result with the new filter
+      this.$store.commit("removeTopic", "openWB/log/" + this.mqttClientId + "/data");
       let myForm = document.forms["chargeLogForm"];
       if (!myForm?.reportValidity()) {
         console.warn("form invalid");
@@ -877,7 +915,7 @@ export default {
     },
     downloadChargeLog() {
       // based on: http://jsfiddle.net/k56eezxp/
-      this.$refs.downloadChargeLogLink.setAttribute("download", "Ladeprotokoll-" + this.chargeLogDate + ".csv");
+      this.$refs.downloadChargeLogLink.setAttribute("download", this.fileName + ".csv");
       this.$refs.downloadChargeLogLink.href = this.makeTextFile(this.chargeLogCsv);
       this.$refs.downloadChargeLogLink.dispatchEvent(new MouseEvent("click"));
     },
