@@ -9,6 +9,33 @@
     <div v-else>
       <form name="chargeLogForm">
         <openwb-base-card title="Filter">
+          <openwb-base-select-input
+            :model-value="templateIndex"
+            title="Vorlage"
+            :options="templateOptions"
+            @update:model-value="selectTemplate($event)"
+          >
+            <template #help>
+              Mit eigenen Vorlagen kann z. B. eine Aufstellung für den Arbeitgeber ausgegeben werden. Die Datenfelder
+              der Vorlage "Standard" werden unter
+              <router-link to="/GeneralConfiguration">Einstellungen - Allgemein</router-link> festgelegt.
+            </template>
+          </openwb-base-select-input>
+          <openwb-base-alert
+            v-if="template && chargeLogRequestData.filter.vehicle.id.length === 0"
+            subtype="warning"
+          >
+            Es ist kein Fahrzeug ausgewählt, daher werden alle Fahrzeuge ausgegeben.
+          </openwb-base-alert>
+          <charge-log-template-editor
+            v-if="templates"
+            :template="template"
+            :default-columns="visibleColumns.map((column) => column.field)"
+            :vehicle-options="vehicleList.filter((vehicle) => !Array.isArray(vehicle.value))"
+            :column-options="columnOptions"
+            @save="saveTemplate"
+            @delete="deleteTemplate"
+          />
           <openwb-base-text-input
             v-model="chargeLogDate"
             title="Monat"
@@ -377,15 +404,17 @@ library.add(fasFilter, fasDownload, fasFilePdf);
 
 import Vue3TableLite from "vue3-table-lite";
 import ComponentState from "../components/mixins/ComponentState.vue";
+import ChargeLogTemplateEditor from "../components/charge_log/ChargeLogTemplateEditor.vue";
 
 export default {
   name: "OpenwbChargeLogView",
   components: {
     Vue3TableLite,
     FontAwesomeIcon,
+    ChargeLogTemplateEditor,
   },
   mixins: [ComponentState],
-  emits: ["sendCommand"],
+  emits: ["save", "sendCommand"],
   data() {
     return {
       dateTimeFormat: new Intl.DateTimeFormat(undefined, {
@@ -399,11 +428,13 @@ export default {
       mqttTopics: [
         { topic: "openWB/chargepoint/+/config", writeable: false },
         { topic: "openWB/general/charge_log_data_config", writeable: false },
+        { topic: "openWB/general/charge_log_templates", writeable: true },
         { topic: "openWB/general/extern", writeable: false },
         { topic: "openWB/vehicle/+/info", writeable: false },
         { topic: "openWB/vehicle/+/name", writeable: false },
       ],
       currentMonth: "",
+      templateIndex: -1, // -1: standard
       chargeLogRequestData: {
         start_date: "",
         end_date: "",
@@ -631,9 +662,34 @@ export default {
         (this.chargeLogDate || `${this.chargeLogRequestData.start_date}_${this.chargeLogRequestData.end_date}`)
       );
     },
+    templates() {
+      return this.$store.state.mqtt["openWB/general/charge_log_templates"];
+    },
+    template() {
+      return this.templates?.[this.templateIndex];
+    },
+    templateOptions() {
+      return [
+        { value: -1, text: "Standard" },
+        ...(this.templates ?? []).map((template, index) => ({ value: index, text: template.name })),
+      ];
+    },
+    fixedPrice() {
+      return this.template?.price ?? null;
+    },
+    columnOptions() {
+      return this.table.columns
+        .filter((column) => column.field !== "data_used_fallback")
+        .map((column) => ({ value: column.field, text: column.label }));
+    },
     chargeLogTotals() {
       if (this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"]) {
-        return [this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"]["totals"]];
+        const logData = this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"];
+        if (this.fixedPrice === null) {
+          return [logData["totals"]];
+        }
+        const costs = logData["entries"].reduce((sum, entry) => sum + this.getFixedCosts(entry), 0);
+        return [{ ...logData["totals"], costs: costs }];
       } else {
         return [];
       }
@@ -703,7 +759,7 @@ export default {
                   }
                 : undefined,
               data_range_charged: entry["data"]["range_charged"],
-              data_costs: entry["data"]["costs"],
+              data_costs: this.fixedPrice === null ? entry["data"]["costs"] : this.getFixedCosts(entry),
               data_used_fallback: entry["data"]["used_fallback"],
               data_imported_since_plugged: entry["data"]["imported_since_plugged"],
               data_imported_since_mode_switch: entry["data"]["imported_since_mode_switch"],
@@ -881,6 +937,32 @@ export default {
     getLicensePlate(vehicleId) {
       return this.$store.state.mqtt[`openWB/vehicle/${vehicleId}/info`]?.license_plate;
     },
+    getFixedCosts(entry) {
+      // round each entry to cents, so that the total matches the listed costs
+      return Math.round(entry["data"]["imported_since_mode_switch"] * this.fixedPrice * 100) / 100;
+    },
+    selectTemplate(index) {
+      this.templateIndex = index;
+      this.chargeLogRequestData.filter.vehicle.id = [...(this.template?.vehicles ?? [])];
+      this.requestChargeLog();
+    },
+    storeTemplates(templates, index) {
+      this.updateState("openWB/general/charge_log_templates", templates);
+      this.$emit("save", this.mqttTopicsToPublish);
+      this.selectTemplate(index);
+    },
+    saveTemplate(template, isNew) {
+      const templates = [...this.templates];
+      const index = isNew ? templates.length : this.templateIndex;
+      templates[index] = template;
+      this.storeTemplates(templates, index);
+    },
+    deleteTemplate() {
+      this.storeTemplates(
+        this.templates.filter((_, index) => index !== this.templateIndex),
+        -1,
+      );
+    },
     cleanRequestData() {
       const normalizeArray = (value) => {
         // Case 1: undefined or null - no filter
@@ -938,7 +1020,7 @@ export default {
     async downloadPdf() {
       const { createChargeLogPdf } = await import("../components/charge_log/chargeLogPdf.js");
       const pdf = await createChargeLogPdf({
-        title: "Ladeprotokoll",
+        title: this.template ? `Ladeprotokoll ${this.template.name}` : "Ladeprotokoll",
         details: this.getPdfDetails(),
         columns: this.visibleColumns,
         rows: this.chargeLogDataset,
@@ -958,7 +1040,10 @@ export default {
           chargepoint_exported_at_start: (value) => this.formatWh(value || 0),
           chargepoint_exported_at_end: (value) => this.formatWh(value || 0),
         },
-        hasFallback: this.chargeLogHasFallback,
+        // costs based on a fixed price do not depend on the power source
+        hasFallback:
+          this.chargeLogHasFallback &&
+          (this.fixedPrice === null || this.visibleColumns.some((column) => column.field === "data_power_source")),
       });
       pdf.save(`${this.fileName}.pdf`);
     },
@@ -979,10 +1064,14 @@ export default {
         ["Lademodus", filter.vehicle.chargemode.map((mode) => this.translateChargeMode(mode)).join(", ")],
         ["Priorität", filter.vehicle.prio === undefined ? "" : this.formatBool(filter.vehicle.prio)],
         ["ID-Tags", filter.vehicle.tag.join(", ")],
+        ["Preis pro kWh", this.fixedPrice === null ? "" : `${this.formatNumber(this.fixedPrice * 1000, 2, 4)} €`],
         ["Ladevorgänge", String(this.totalRecordCount)],
       ].filter(([, value]) => value !== "");
     },
     addClasses(fieldName) {
+      if (this.template && fieldName !== "data_used_fallback") {
+        return this.template.columns.includes(fieldName) ? [] : ["d-none"];
+      }
       if (
         this.$store.state.mqtt["openWB/general/charge_log_data_config"] !== undefined &&
         Object.hasOwn(this.$store.state.mqtt["openWB/general/charge_log_data_config"], fieldName)

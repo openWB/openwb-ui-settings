@@ -15,6 +15,10 @@ beforeEach(() => {
   store.replaceState({
     mqtt: {
       "openWB/general/charge_log_data_config": { time_begin: true, time_end: false },
+      "openWB/general/charge_log_templates": [
+        { name: "Dienstwagen", columns: ["data_costs", "time_begin"], vehicles: [1], price: null },
+        { name: "Privat", columns: ["time_begin"], vehicles: [2], price: null },
+      ],
       "openWB/vehicle/1/info": { license_plate: "BO-ET 123E" },
       "openWB/log/undefined/data": { entries: [entry], totals: { costs: 3.5 } },
     },
@@ -52,5 +56,54 @@ describe("ChargeLog", () => {
     const fields = wrapper.vm.visibleColumns.map((column) => column.field);
     expect(fields).toContain("time_begin");
     expect(fields).not.toContain("time_end");
+  });
+
+  it("uses columns and vehicles of the selected template", () => {
+    wrapper.vm.selectTemplate(0);
+    expect(wrapper.vm.visibleColumns.map((column) => column.field)).toEqual(["time_begin", "data_costs"]);
+    expect(wrapper.vm.chargeLogRequestData.filter.vehicle.id).toEqual([1]);
+    expect(wrapper.vm.chargeLogDataset).toEqual([]);
+  });
+
+  it("shows the hint only if no vehicle is selected", async () => {
+    const hint = () => wrapper.html().includes("Es ist kein Fahrzeug ausgewählt");
+    expect(hint()).toBe(false);
+    store.state.mqtt["openWB/general/charge_log_templates"][0].vehicles = [];
+    wrapper.vm.selectTemplate(0);
+    await wrapper.vm.$nextTick();
+    expect(hint()).toBe(true);
+    wrapper.vm.chargeLogRequestData.filter.vehicle.id = [1];
+    await wrapper.vm.$nextTick();
+    expect(hint()).toBe(false);
+  });
+
+  it("adds, changes and deletes templates", () => {
+    const topic = "openWB/general/charge_log_templates";
+    const names = () => store.state.mqtt[topic].map((template) => template.name);
+    const template = { name: "Firma B", columns: ["time_end"], vehicles: [3], price: 0.00034 };
+    wrapper.vm.saveTemplate(template, true);
+    expect(names()).toEqual(["Dienstwagen", "Privat", "Firma B"]);
+    expect(wrapper.vm.template).toEqual(template);
+    expect(wrapper.vm.visibleColumns.map((column) => column.field)).toEqual(["time_end"]);
+    expect(wrapper.vm.chargeLogRequestData.filter.vehicle.id).toEqual([3]);
+    wrapper.vm.selectTemplate(1);
+    wrapper.vm.saveTemplate({ ...template, name: "Privat 2" }, false);
+    expect(names()).toEqual(["Dienstwagen", "Privat 2", "Firma B"]);
+    wrapper.vm.deleteTemplate();
+    expect(names()).toEqual(["Dienstwagen", "Firma B"]);
+    expect(wrapper.vm.template).toBeUndefined();
+    expect(wrapper.vm.chargeLogRequestData.filter.vehicle.id).toEqual([]);
+    expect(wrapper.emitted("save")).toEqual([[[topic]], [[topic]], [[topic]]]);
+  });
+
+  it("calculates the costs with the fixed price of the template only", () => {
+    const logData = { entries: [entry, entry], totals: { costs: 7 } };
+    store.state.mqtt["openWB/general/charge_log_templates"][0].price = 0.00034;
+    store.state.mqtt["openWB/log/undefined/data"] = logData;
+    expect(wrapper.vm.chargeLogTotals[0].costs).toBe(7);
+    wrapper.vm.selectTemplate(0);
+    store.state.mqtt["openWB/log/undefined/data"] = logData;
+    expect(wrapper.vm.chargeLogDataset[0].data_costs).toBe(4.2);
+    expect(wrapper.vm.chargeLogTotals[0].costs).toBe(8.4);
   });
 });

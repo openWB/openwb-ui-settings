@@ -82,7 +82,7 @@ export async function createChargeLogPdf({ title, details, columns, rows, totals
       styles: { fontSize: 8, cellPadding: 0 },
       body: [
         [
-          "Bei einzelnen Ladevorgängen wurden Energieaufteilung und Kosten mit Ersatzwerten berechnet, da Komponentenwerte fehlten oder fehlerhaft waren.",
+          "Bei einzelnen Ladevorgängen wurden Energieaufteilung und daraus abgeleitete Kosten mit Ersatzwerten berechnet, da Komponentenwerte fehlten oder fehlerhaft waren.",
         ],
       ],
     });
