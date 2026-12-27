@@ -133,6 +133,14 @@
                 geben kann.
               </template>
             </openwb-base-text-input>
+            <openwb-base-text-input
+              v-if="vehicleId !== 0"
+              title="Kennzeichen"
+              :model-value="$store.state.mqtt['openWB/vehicle/' + vehicleId + '/info']?.license_plate"
+              @update:model-value="updateState('openWB/vehicle/' + vehicleId + '/info', $event, 'license_plate')"
+            >
+              <template #help> Optional: wird im Ladeprotokoll gespeichert. </template>
+            </openwb-base-text-input>
             <openwb-base-select-input
               title="Fahrzeug-Profil"
               :options="evTemplateList"

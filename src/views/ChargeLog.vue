@@ -205,6 +205,9 @@
                 {{ formatBool(data.value.vehicle_prio) }}
               </div>
             </template>
+            <template #vehicle_license_plate="data">
+              {{ dashIfNotSet(data.value.vehicle_license_plate) }}
+            </template>
             <template #vehicle_rfid="data">
               {{ dashIfNotSet(data.value.vehicle_rfid) }}
             </template>
@@ -439,6 +442,11 @@ export default {
             sortable: true,
           },
           {
+            label: "Kennzeichen",
+            field: "vehicle_license_plate",
+            sortable: true,
+          },
+          {
             label: "Lademodus",
             field: "vehicle_chargemode",
             sortable: true,
@@ -622,6 +630,8 @@ export default {
               chargepoint_serial_number: entry["chargepoint"]["serial_number"],
               vehicle_id: entry["vehicle"]["id"],
               vehicle_name: entry["vehicle"]["name"],
+              // older entries do not contain a license plate
+              vehicle_license_plate: entry["vehicle"]["license_plate"] || this.getLicensePlate(entry["vehicle"]["id"]),
               vehicle_chargemode: this.translateChargeMode(entry["vehicle"]["chargemode"]),
               vehicle_rfid: entry["vehicle"]["rfid"],
               vehicle_odometer: entry["vehicle"]["odometer"],
@@ -696,6 +706,7 @@ export default {
             '"Zählerstand Entladen Ende"',
             '"Energie seit Anstecken"',
             '"Entladene Energie seit Anstecken"',
+            '"Kennzeichen"',
           ],
           ...this.chargeLogDataset.map((row) => [
             row.time_begin == undefined ? "" : '"' + row.time_begin + '"',
@@ -731,6 +742,7 @@ export default {
             this.formatNumber((row.chargepoint_exported_at_end || 0) / 1000, 2),
             this.formatNumber(row.data_imported_since_plugged / 1000, 2),
             this.formatNumber((row.data_exported_since_plugged || 0) / 1000, 2),
+            row.vehicle_license_plate == undefined ? "" : '"' + row.vehicle_license_plate + '"',
           ]),
         ]
           .map((element) => element.join(";"))
@@ -814,6 +826,9 @@ export default {
     }, 500);
   },
   methods: {
+    getLicensePlate(vehicleId) {
+      return this.$store.state.mqtt[`openWB/vehicle/${vehicleId}/info`]?.license_plate;
+    },
     cleanRequestData() {
       const normalizeArray = (value) => {
         // Case 1: undefined or null - no filter
