@@ -9,15 +9,60 @@
     <div v-else>
       <form name="chargeLogForm">
         <openwb-base-card title="Filter">
+          <openwb-base-select-input
+            :model-value="templateIndex"
+            title="Vorlage"
+            :options="templateOptions"
+            @update:model-value="selectTemplate($event)"
+          >
+            <template #help>
+              Mit eigenen Vorlagen kann z. B. eine Aufstellung für den Arbeitgeber ausgegeben werden. Die Datenfelder
+              der Vorlage "Standard" werden unter
+              <router-link to="/GeneralConfiguration">Einstellungen - Allgemein</router-link> festgelegt.
+            </template>
+          </openwb-base-select-input>
+          <openwb-base-alert
+            v-if="template && chargeLogRequestData.filter.vehicle.id.length === 0"
+            subtype="warning"
+          >
+            Es ist kein Fahrzeug ausgewählt, daher werden alle Fahrzeuge ausgegeben.
+          </openwb-base-alert>
+          <charge-log-template-editor
+            v-if="templates"
+            :template="template"
+            :default-columns="visibleColumns.map((column) => column.field)"
+            :vehicle-options="vehicleList.filter((vehicle) => !Array.isArray(vehicle.value))"
+            :column-options="columnOptions"
+            @save="saveTemplate"
+            @delete="deleteTemplate"
+          />
           <openwb-base-text-input
             v-model="chargeLogDate"
-            title="Zeitraum"
+            title="Monat"
             subtype="month"
             min="2018-01"
             :show-quick-buttons="true"
             :max="currentMonth"
             @update:model-value="requestChargeLog()"
           />
+          <openwb-base-text-input
+            v-model="chargeLogRequestData.start_date"
+            title="Von"
+            subtype="date"
+            min="2018-01-01"
+            required
+            @update:model-value="requestChargeLog()"
+          />
+          <openwb-base-text-input
+            v-model="chargeLogRequestData.end_date"
+            title="Bis"
+            subtype="date"
+            :min="chargeLogRequestData.start_date"
+            required
+            @update:model-value="requestChargeLog()"
+          >
+            <template #help> Ein Ladevorgang wird dem Tag zugeordnet, an dem er endet. </template>
+          </openwb-base-text-input>
           <openwb-base-card
             title="Erweiterte Optionen"
             :collapsible="true"
@@ -118,7 +163,7 @@
             </template>
             <template #time_time_charged="data">
               <div class="td-end">
-                {{ data.value.time_time_charged }}
+                {{ formatDuration(data.value.time_time_charged) }}
               </div>
             </template>
             <template #data_costs="data">
@@ -205,6 +250,9 @@
                 {{ formatBool(data.value.vehicle_prio) }}
               </div>
             </template>
+            <template #vehicle_license_plate="data">
+              {{ dashIfNotSet(data.value.vehicle_license_plate) }}
+            </template>
             <template #vehicle_rfid="data">
               {{ dashIfNotSet(data.value.vehicle_rfid) }}
             </template>
@@ -277,7 +325,14 @@
           <div v-if="totalRecordCount > 0">
             <div class="row justify-content-center">
               <openwb-base-click-button
-                class="col-4 btn-success"
+                class="col-4 btn-success mr-2"
+                @button-clicked="downloadPdf()"
+              >
+                Als PDF exportieren
+                <font-awesome-icon :icon="['fas', 'file-pdf']" />
+              </openwb-base-click-button>
+              <openwb-base-click-button
+                class="col-4 btn-success mt-0"
                 @button-clicked="downloadChargeLog()"
               >
                 Als CSV exportieren
@@ -305,7 +360,7 @@
             >
               <template #time_charged="data">
                 <div class="td-end">
-                  {{ data.value.time_charged }}
+                  {{ formatDuration(data.value.time_charged) }}
                 </div>
               </template>
               <template #imported_since_mode_switch="data">
@@ -338,22 +393,28 @@
 
 <script>
 import { library } from "@fortawesome/fontawesome-svg-core";
-import { faFilter as fasFilter, faDownload as fasDownload } from "@fortawesome/free-solid-svg-icons";
+import {
+  faFilter as fasFilter,
+  faDownload as fasDownload,
+  faFilePdf as fasFilePdf,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 
-library.add(fasFilter, fasDownload);
+library.add(fasFilter, fasDownload, fasFilePdf);
 
 import Vue3TableLite from "vue3-table-lite";
 import ComponentState from "../components/mixins/ComponentState.vue";
+import ChargeLogTemplateEditor from "../components/charge_log/ChargeLogTemplateEditor.vue";
 
 export default {
   name: "OpenwbChargeLogView",
   components: {
     Vue3TableLite,
     FontAwesomeIcon,
+    ChargeLogTemplateEditor,
   },
   mixins: [ComponentState],
-  emits: ["sendCommand"],
+  emits: ["save", "sendCommand"],
   data() {
     return {
       dateTimeFormat: new Intl.DateTimeFormat(undefined, {
@@ -367,14 +428,16 @@ export default {
       mqttTopics: [
         { topic: "openWB/chargepoint/+/config", writeable: false },
         { topic: "openWB/general/charge_log_data_config", writeable: false },
+        { topic: "openWB/general/charge_log_templates", writeable: true },
         { topic: "openWB/general/extern", writeable: false },
         { topic: "openWB/vehicle/+/info", writeable: false },
         { topic: "openWB/vehicle/+/name", writeable: false },
       ],
       currentMonth: "",
+      templateIndex: -1, // -1: standard
       chargeLogRequestData: {
-        month: "",
-        year: "",
+        start_date: "",
+        end_date: "",
         filter: {
           chargepoint: {
             id: [],
@@ -439,6 +502,11 @@ export default {
             sortable: true,
           },
           {
+            label: "Kennzeichen",
+            field: "vehicle_license_plate",
+            sortable: true,
+          },
+          {
             label: "Lademodus",
             field: "vehicle_chargemode",
             sortable: true,
@@ -474,7 +542,7 @@ export default {
             sortable: true,
           },
           {
-            label: "Seriennummer",
+            label: "Zähler Seriennummer",
             field: "chargepoint_serial_number",
             sortable: true,
           },
@@ -559,30 +627,69 @@ export default {
       return `${location.protocol}//${location.hostname}:${port}/openWB/web/settings/downloadChargeLog.php`;
     },
     downloadUrlMonth() {
-      if (!this.chargeLogRequestData.year || !this.chargeLogRequestData.month) {
+      if (!this.chargeLogRequestData.end_date) {
         return null;
       }
-      return `${this.baseUrl}?year=${this.chargeLogRequestData.year}&month=${this.chargeLogRequestData.month}`;
+      const [year, month] = this.chargeLogRequestData.end_date.split("-");
+      return `${this.baseUrl}?year=${year}&month=${month}`;
     },
     downloadUrlYear() {
-      if (!this.chargeLogRequestData.year) {
+      if (!this.chargeLogRequestData.end_date) {
         return null;
       }
-      return `${this.baseUrl}?year=${this.chargeLogRequestData.year}`;
+      return `${this.baseUrl}?year=${this.chargeLogRequestData.end_date.split("-")[0]}`;
     },
+    // the month is only set if the date range covers exactly one month
     chargeLogDate: {
       get() {
-        return this.chargeLogRequestData.year + "-" + this.chargeLogRequestData.month;
+        const month = this.chargeLogRequestData.start_date?.slice(0, 7);
+        const isFullMonth =
+          month &&
+          this.chargeLogRequestData.start_date === `${month}-01` &&
+          this.chargeLogRequestData.end_date === this.lastDayOfMonth(month);
+        return isFullMonth ? month : "";
       },
       set(newValue) {
-        let splitDate = newValue.split("-");
-        this.chargeLogRequestData.year = splitDate[0];
-        this.chargeLogRequestData.month = splitDate[1];
+        if (newValue) {
+          this.chargeLogRequestData.start_date = `${newValue}-01`;
+          this.chargeLogRequestData.end_date = this.lastDayOfMonth(newValue);
+        }
       },
+    },
+    fileName() {
+      return (
+        "Ladeprotokoll-" +
+        (this.chargeLogDate || `${this.chargeLogRequestData.start_date}_${this.chargeLogRequestData.end_date}`)
+      );
+    },
+    templates() {
+      return this.$store.state.mqtt["openWB/general/charge_log_templates"];
+    },
+    template() {
+      return this.templates?.[this.templateIndex];
+    },
+    templateOptions() {
+      return [
+        { value: -1, text: "Standard" },
+        ...(this.templates ?? []).map((template, index) => ({ value: index, text: template.name })),
+      ];
+    },
+    fixedPrice() {
+      return this.template?.price ?? null;
+    },
+    columnOptions() {
+      return this.table.columns
+        .filter((column) => column.field !== "data_used_fallback")
+        .map((column) => ({ value: column.field, text: column.label }));
     },
     chargeLogTotals() {
       if (this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"]) {
-        return [this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"]["totals"]];
+        const logData = this.$store.state.mqtt["openWB/log/" + this.mqttClientId + "/data"];
+        if (this.fixedPrice === null) {
+          return [logData["totals"]];
+        }
+        const costs = logData["entries"].reduce((sum, entry) => sum + this.getFixedCosts(entry), 0);
+        return [{ ...logData["totals"], costs: costs }];
       } else {
         return [];
       }
@@ -597,6 +704,11 @@ export default {
             columnClasses: this.addClasses(column.field),
           };
         });
+    },
+    visibleColumns() {
+      return this.chargeLogColumns.filter(
+        (column) => column.columnClasses.length === 0 && column.field !== "data_used_fallback",
+      );
     },
     chargeLogHasFallback() {
       // Check the complete returned/filtered list, not just the current table page.
@@ -622,6 +734,8 @@ export default {
               chargepoint_serial_number: entry["chargepoint"]["serial_number"],
               vehicle_id: entry["vehicle"]["id"],
               vehicle_name: entry["vehicle"]["name"],
+              // older entries do not contain a license plate
+              vehicle_license_plate: entry["vehicle"]["license_plate"] || this.getLicensePlate(entry["vehicle"]["id"]),
               vehicle_chargemode: this.translateChargeMode(entry["vehicle"]["chargemode"]),
               vehicle_rfid: entry["vehicle"]["rfid"],
               vehicle_odometer: entry["vehicle"]["odometer"],
@@ -645,7 +759,7 @@ export default {
                   }
                 : undefined,
               data_range_charged: entry["data"]["range_charged"],
-              data_costs: entry["data"]["costs"],
+              data_costs: this.fixedPrice === null ? entry["data"]["costs"] : this.getFixedCosts(entry),
               data_used_fallback: entry["data"]["used_fallback"],
               data_imported_since_plugged: entry["data"]["imported_since_plugged"],
               data_imported_since_mode_switch: entry["data"]["imported_since_mode_switch"],
@@ -696,6 +810,7 @@ export default {
             '"Zählerstand Entladen Ende"',
             '"Energie seit Anstecken"',
             '"Entladene Energie seit Anstecken"',
+            '"Kennzeichen"',
           ],
           ...this.chargeLogDataset.map((row) => [
             row.time_begin == undefined ? "" : '"' + row.time_begin + '"',
@@ -731,6 +846,7 @@ export default {
             this.formatNumber((row.chargepoint_exported_at_end || 0) / 1000, 2),
             this.formatNumber(row.data_imported_since_plugged / 1000, 2),
             this.formatNumber((row.data_exported_since_plugged || 0) / 1000, 2),
+            row.vehicle_license_plate == undefined ? "" : '"' + row.vehicle_license_plate + '"',
           ]),
         ]
           .map((element) => element.join(";"))
@@ -814,6 +930,41 @@ export default {
     }, 500);
   },
   methods: {
+    lastDayOfMonth(yearMonth) {
+      const [year, month] = yearMonth.split("-");
+      return `${yearMonth}-${new Date(year, month, 0).getDate()}`;
+    },
+    getLicensePlate(vehicleId) {
+      return this.$store.state.mqtt[`openWB/vehicle/${vehicleId}/info`]?.license_plate;
+    },
+    getFixedCosts(entry) {
+      const cents = entry["data"]["imported_since_mode_switch"] * this.fixedPrice * 100;
+      // round each entry to cents, so that the total matches the listed costs
+      // toFixed removes floating point errors, otherwise 101.49999999999999 would be rounded down
+      return Math.round(cents.toFixed(6)) / 100;
+    },
+    selectTemplate(index) {
+      this.templateIndex = index;
+      this.chargeLogRequestData.filter.vehicle.id = [...(this.template?.vehicles ?? [])];
+      this.requestChargeLog();
+    },
+    storeTemplates(templates, index) {
+      this.updateState("openWB/general/charge_log_templates", templates);
+      this.$emit("save", this.mqttTopicsToPublish);
+      this.selectTemplate(index);
+    },
+    saveTemplate(template, isNew) {
+      const templates = [...this.templates];
+      const index = isNew ? templates.length : this.templateIndex;
+      templates[index] = template;
+      this.storeTemplates(templates, index);
+    },
+    deleteTemplate() {
+      this.storeTemplates(
+        this.templates.filter((_, index) => index !== this.templateIndex),
+        -1,
+      );
+    },
     cleanRequestData() {
       const normalizeArray = (value) => {
         // Case 1: undefined or null - no filter
@@ -838,6 +989,8 @@ export default {
     },
     requestChargeLog() {
       console.debug("requesting charge log with data:", JSON.stringify(this.chargeLogRequestData));
+      // do not show or export the previous result with the new filter
+      this.$store.commit("removeTopic", "openWB/log/" + this.mqttClientId + "/data");
       let myForm = document.forms["chargeLogForm"];
       if (!myForm?.reportValidity()) {
         console.warn("form invalid");
@@ -862,11 +1015,65 @@ export default {
     },
     downloadChargeLog() {
       // based on: http://jsfiddle.net/k56eezxp/
-      this.$refs.downloadChargeLogLink.setAttribute("download", "Ladeprotokoll-" + this.chargeLogDate + ".csv");
+      this.$refs.downloadChargeLogLink.setAttribute("download", this.fileName + ".csv");
       this.$refs.downloadChargeLogLink.href = this.makeTextFile(this.chargeLogCsv);
       this.$refs.downloadChargeLogLink.dispatchEvent(new MouseEvent("click"));
     },
+    async downloadPdf() {
+      const { createChargeLogPdf } = await import("../components/charge_log/chargeLogPdf.js");
+      const pdf = await createChargeLogPdf({
+        title: this.template ? `Ladeprotokoll ${this.template.name}` : "Ladeprotokoll",
+        details: this.getPdfDetails(),
+        columns: this.visibleColumns,
+        rows: this.chargeLogDataset,
+        totals: this.chargeLogTotals[0],
+        formatters: {
+          time_time_charged: this.formatDuration,
+          data_costs: this.formatCosts,
+          data_power_source: (value) => (value ? this.getProgressTitle(value) : "-"),
+          vehicle_prio: this.formatBool,
+          vehicle_odometer: this.formatOdometer,
+          vehicle_soc_at_start: this.formatSoc,
+          vehicle_soc_at_end: this.formatSoc,
+          data_imported_since_mode_switch: this.formatWh,
+          chargepoint_imported_at_start: this.formatWh,
+          chargepoint_imported_at_end: this.formatWh,
+          data_exported_since_mode_switch: (value) => this.formatWh(value || 0),
+          chargepoint_exported_at_start: (value) => this.formatWh(value || 0),
+          chargepoint_exported_at_end: (value) => this.formatWh(value || 0),
+        },
+        // costs based on a fixed price do not depend on the power source
+        hasFallback:
+          this.chargeLogHasFallback &&
+          (this.fixedPrice === null || this.visibleColumns.some((column) => column.field === "data_power_source")),
+      });
+      pdf.save(`${this.fileName}.pdf`);
+    },
+    getPdfDetails() {
+      const filter = this.chargeLogRequestData.filter;
+      const getTexts = (list, ids) => ids.map((id) => list.find((item) => item.value === id)?.text ?? id).join(", ");
+      const vehicles = filter.vehicle.id.map((id) => {
+        const licensePlate = this.getLicensePlate(id);
+        return getTexts(this.vehicleList, [id]) + (licensePlate ? ` (${licensePlate})` : "");
+      });
+      return [
+        [
+          "Zeitraum",
+          `${this.formatDate(this.chargeLogRequestData.start_date)} - ${this.formatDate(this.chargeLogRequestData.end_date)}`,
+        ],
+        ["Fahrzeug", vehicles.join(", ") || "Alle"],
+        ["Ladepunkt", getTexts(this.chargePointList, filter.chargepoint.id)],
+        ["Lademodus", filter.vehicle.chargemode.map((mode) => this.translateChargeMode(mode)).join(", ")],
+        ["Priorität", filter.vehicle.prio === undefined ? "" : this.formatBool(filter.vehicle.prio)],
+        ["ID-Tags", filter.vehicle.tag.join(", ")],
+        ["Preis pro kWh", this.fixedPrice === null ? "" : `${this.formatNumber(this.fixedPrice * 1000, 2, 4)} €`],
+        ["Ladevorgänge", String(this.totalRecordCount)],
+      ].filter(([, value]) => value !== "");
+    },
     addClasses(fieldName) {
+      if (this.template && fieldName !== "data_used_fallback") {
+        return this.template.columns.includes(fieldName) ? [] : ["d-none"];
+      }
       if (
         this.$store.state.mqtt["openWB/general/charge_log_data_config"] !== undefined &&
         Object.hasOwn(this.$store.state.mqtt["openWB/general/charge_log_data_config"], fieldName)
@@ -877,38 +1084,41 @@ export default {
     },
     getProgressTitle(powerSource) {
       return (
-        `Netz: ${this.formatNumber(powerSource.grid, 0, 0)}%, ` +
-        `Ladepunkte: ${this.formatNumber(powerSource.cp, 0, 0)}%, ` +
-        `Speicher: ${this.formatNumber(powerSource.bat, 0, 0)}%, ` +
-        `PV: ${this.formatNumber(powerSource.pv, 0, 0)}%`
+        `Netz: ${this.formatNumber(powerSource.grid, 0, 0)}\u00a0%, ` +
+        `Ladepunkte: ${this.formatNumber(powerSource.cp, 0, 0)}\u00a0%, ` +
+        `Speicher: ${this.formatNumber(powerSource.bat, 0, 0)}\u00a0%, ` +
+        `PV: ${this.formatNumber(powerSource.pv, 0, 0)}\u00a0%`
       );
+    },
+    formatDuration(value) {
+      return value ? `${value} h` : "-";
     },
     formatBool(value) {
       return value ? "Ja" : "Nein";
     },
     formatW(value, unit = true) {
       let energy = this.dashIfNotSet(this.formatNumber(value / 1000, 2));
-      return unit ? energy + "kW" : energy;
+      return unit ? energy + "\u00a0kW" : energy;
     },
     formatWh(value, unit = true) {
       let energy = this.dashIfNotSet(this.formatNumber(value / 1000, 2));
-      return unit ? energy + "kWh" : energy;
+      return unit ? energy + "\u00a0kWh" : energy;
     },
     formatRange(value, unit = true) {
       let range = this.dashIfNotSet(this.formatNumber(value, 0));
-      return unit ? range + "km" : range;
+      return unit ? range + "\u00a0km" : range;
     },
     formatOdometer(value, unit = true) {
       let odometer = this.dashIfNotSet(this.formatNumber(value, 0));
-      return unit ? odometer + "km" : odometer;
+      return unit ? odometer + "\u00a0km" : odometer;
     },
     formatSoc(soc, unit = true) {
       let value = this.dashIfNotSet(this.formatNumber(soc, 0));
-      return unit ? value + "%" : value;
+      return unit ? value + "\u00a0%" : value;
     },
     formatCosts(value, unit = true) {
       let costs = this.dashIfNotSet(this.formatNumber(value, 2));
-      return unit ? costs + "€" : costs;
+      return unit ? costs + "\u00a0€" : costs;
     },
     dashIfNotSet(value) {
       if (value == undefined || value == "" || value == null) {

@@ -440,6 +440,27 @@
                 class: 'btn-outline-success',
               },
             ]"
+            :model-value="$store.state.mqtt['openWB/general/charge_log_data_config']?.vehicle_license_plate"
+            @update:model-value="updateState('openWB/general/charge_log_data_config', $event, 'vehicle_license_plate')"
+          >
+            <template #title>
+              <font-awesome-icon :icon="['fas', 'car']" />
+              Kennzeichen
+            </template>
+          </openwb-base-button-group-input>
+          <openwb-base-button-group-input
+            :buttons="[
+              {
+                buttonValue: false,
+                text: 'Nein',
+                class: 'btn-outline-danger',
+              },
+              {
+                buttonValue: true,
+                text: 'Ja',
+                class: 'btn-outline-success',
+              },
+            ]"
             :model-value="$store.state.mqtt['openWB/general/charge_log_data_config']?.vehicle_chargemode"
             @update:model-value="updateState('openWB/general/charge_log_data_config', $event, 'vehicle_chargemode')"
           >
@@ -594,7 +615,7 @@
           >
             <template #title>
               <font-awesome-icon :icon="['fas', 'charging-station']" />
-              Seriennummer
+              Seriennummer des Zählers
             </template>
           </openwb-base-button-group-input>
           <openwb-base-button-group-input

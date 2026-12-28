@@ -45,6 +45,11 @@ export default defineConfig(({ command, mode }) => {
                 priority: 14,
               },
               { name: "vendor-mqtt", test: /node_modules[\\/]mqtt[\\/]/, priority: 14 },
+              {
+                name: "vendor-jspdf", // only loaded for the pdf export
+                test: /node_modules[\\/](jspdf|jspdf-autotable|fast-png|fflate|iobuffer|html2canvas|canvg|core-js)[\\/]/,
+                priority: 14,
+              },
               { name: "vendor-sortable", test: /node_modules[\\/](vuedraggable|sortablejs)[\\/]/, priority: 14 },
               { name: "vendor", test: /node_modules/, priority: 10 },
             ],
