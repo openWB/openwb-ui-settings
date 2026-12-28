@@ -938,8 +938,10 @@ export default {
       return this.$store.state.mqtt[`openWB/vehicle/${vehicleId}/info`]?.license_plate;
     },
     getFixedCosts(entry) {
+      const cents = entry["data"]["imported_since_mode_switch"] * this.fixedPrice * 100;
       // round each entry to cents, so that the total matches the listed costs
-      return Math.round(entry["data"]["imported_since_mode_switch"] * this.fixedPrice * 100) / 100;
+      // toFixed removes floating point errors, otherwise 101.49999999999999 would be rounded down
+      return Math.round(cents.toFixed(6)) / 100;
     },
     selectTemplate(index) {
       this.templateIndex = index;

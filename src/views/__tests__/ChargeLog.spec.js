@@ -106,4 +106,10 @@ describe("ChargeLog", () => {
     expect(wrapper.vm.chargeLogDataset[0].data_costs).toBe(4.2);
     expect(wrapper.vm.chargeLogTotals[0].costs).toBe(8.4);
   });
+
+  it("rounds half a cent up", () => {
+    store.state.mqtt["openWB/general/charge_log_templates"][0].price = 0.000203;
+    wrapper.vm.selectTemplate(0);
+    expect(wrapper.vm.getFixedCosts({ data: { imported_since_mode_switch: 5000 } })).toBe(1.02);
+  });
 });
