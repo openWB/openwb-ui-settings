@@ -14,9 +14,9 @@
         { value: 'sdm630', text: 'SDM630/SDM72D-M' },
         { value: 'b23', text: 'B23' },
       ]"
-      :model-value="component.configuration.version"
+      :model-value="component.configuration.type"
       required
-      @update:model-value="updateConfiguration($event, 'configuration.version')"
+      @update:model-value="updateConfiguration($event, 'configuration.type')"
     />
     <openwb-base-number-input
       title="Modbus-ID"
