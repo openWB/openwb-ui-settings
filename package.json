@@ -71,7 +71,7 @@
   },
   "overrides": {
     "glob": "^15.0.9",
-    "minimatch": "^11.0.20"
+    "minimatch": "^11.0.31"
   },
   "allowScripts": {
     "core-js@3.52.0": true
